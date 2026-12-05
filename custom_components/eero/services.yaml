@@ -82,3 +82,107 @@ set_custom_dns:
     automatic:
       required: False
       example: false
+set_device_nickname:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    nickname:
+      required: True
+      example: Office printer
+      selector:
+        text:
+set_device_type:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    device_type:
+      required: True
+      example: printer
+      selector:
+        select:
+          translation_key: device_type
+          options:
+            - air_conditioner
+            - air_purifier
+            - alarm_system
+            - audio
+            - bed
+            - cable_box
+            - car
+            - coffee_maker
+            - desktop_computer
+            - digital_assistant
+            - door_bell
+            - door_lock
+            - e_reader
+            - exercise_bike
+            - fan
+            - game_console
+            - garage_door
+            - generic
+            - hard_drive
+            - hub
+            - laptop_computer
+            - light
+            - media_streamer
+            - network_equipment
+            - oven
+            - pet_device
+            - phone
+            - plug
+            - printer
+            - refrigerator
+            - remote
+            - scale
+            - security_camera
+            - smoke_detector
+            - sprinkler
+            - tablet
+            - television
+            - thermostat
+            - toaster
+            - vacuum
+            - washer_dryer
+            - watch

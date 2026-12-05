@@ -225,6 +225,44 @@ def test_profile_assignment_options_empty_when_profiles_not_fetched() -> None:
     assert client.profile_assignment_options == []
 
 
+def test_device_type_options_are_the_known_types_sorted() -> None:
+    hub = build_hub()
+    client = make_client(hub, device_type="printer")
+    options = client.device_type_options
+    assert options == sorted(options)
+    assert "printer" in options
+    assert set(options) == set(eero_api.const.DEVICE_TYPES)
+    assert None not in options
+
+
+def test_device_type_options_keep_an_unknown_current_type() -> None:
+    """A type eero reports that the map does not know stays selectable."""
+    hub = build_hub()
+    client = make_client(hub, device_type="robot_lawnmower")
+    assert client.device_type_options[-1] == "robot_lawnmower"
+    assert client.device_type_options[:-1] == list(eero_api.const.DEVICE_TYPES)
+
+
+def test_device_type_options_without_a_type() -> None:
+    hub = build_hub()
+    client = make_client(hub)
+    assert client.device_type_options == list(eero_api.const.DEVICE_TYPES)
+
+
+async def test_async_set_nickname_and_device_type_call_the_sdk() -> None:
+    sdk = FakeSDK(
+        {"devices.set_device_nickname": {}, "devices.set_device_type": {}}
+    )
+    hub = build_hub(sdk=sdk)
+    client = make_client(hub)
+    await client.async_set_nickname("Office printer")
+    await client.async_set_device_type("printer")
+    assert sdk.calls == [
+        ("devices", "set_device_nickname", (NETWORK_ID, "aa", "Office printer"), {}),
+        ("devices", "set_device_type", (NETWORK_ID, "aa", "printer"), {}),
+    ]
+
+
 def test_secondary_wan_allow_access_defaults_true_when_unset() -> None:
     hub = build_hub()
     client = make_client(hub)

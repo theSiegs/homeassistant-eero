@@ -106,6 +106,9 @@
             },
             "mlo_mode": {
                 "default": "mdi:wifi-arrow-up-down"
+            },
+            "device_type": {
+                "default": "mdi:devices"
             }
         },
         "text": {
@@ -114,6 +117,9 @@
             },
             "guest_network_password": {
                 "default": "mdi:wifi-lock"
+            },
+            "nickname": {
+                "default": "mdi:rename"
             }
         },
         "time": {
@@ -149,6 +155,12 @@
         },
         "set_custom_dns": {
             "service": "mdi:dns"
+        },
+        "set_device_nickname": {
+            "service": "mdi:rename"
+        },
+        "set_device_type": {
+            "service": "mdi:devices"
         }
     }
 }

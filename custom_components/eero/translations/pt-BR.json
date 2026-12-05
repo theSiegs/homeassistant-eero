@@ -369,6 +369,66 @@
                     "description": "(Opcional) Retorna as duas famílias para o DNS automático (fornecido pelo provedor), ignorando ipv4/ipv6. O padrão é falso."
                 }
             }
+        },
+        "set_device_nickname": {
+            "name": "Definir apelido do dispositivo",
+            "description": "Define o nome que o app eero mostra para um dispositivo da rede.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                },
+                "nickname": {
+                    "name": "Apelido",
+                    "description": "(Obrigatório) O novo nome."
+                }
+            }
+        },
+        "set_device_type": {
+            "name": "Definir tipo do dispositivo",
+            "description": "Define o tipo (categoria e ícone) que o app eero mostra para um dispositivo da rede.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                },
+                "device_type": {
+                    "name": "Tipo de dispositivo",
+                    "description": "(Obrigatório) O novo tipo."
+                }
+            }
         }
     },
     "selector": {
@@ -392,6 +452,52 @@
                 "eeros_data_usage_summary_day": "Resumo de uso de dados dos eeros (dia)",
                 "app_events": "Eventos do aplicativo",
                 "notifications_has_unread": "Notificações não lidas"
+            }
+        },
+        "device_type": {
+            "options": {
+                "air_conditioner": "Ar-condicionado",
+                "air_purifier": "Purificador de ar",
+                "alarm_system": "Sistema de alarme",
+                "audio": "Áudio",
+                "bed": "Cama",
+                "cable_box": "Decodificador de TV",
+                "car": "Carro",
+                "coffee_maker": "Cafeteira",
+                "desktop_computer": "Computador de mesa",
+                "digital_assistant": "Assistente digital",
+                "door_bell": "Campainha",
+                "door_lock": "Fechadura",
+                "e_reader": "Leitor de e-books",
+                "exercise_bike": "Bicicleta ergométrica",
+                "fan": "Ventilador",
+                "game_console": "Console de jogos",
+                "garage_door": "Portão de garagem",
+                "generic": "Genérico",
+                "hard_drive": "Disco rígido",
+                "hub": "Hub",
+                "laptop_computer": "Notebook",
+                "light": "Luz",
+                "media_streamer": "Streaming de mídia",
+                "network_equipment": "Equipamento de rede",
+                "oven": "Forno",
+                "pet_device": "Dispositivo para pets",
+                "phone": "Telefone",
+                "plug": "Tomada",
+                "printer": "Impressora",
+                "refrigerator": "Geladeira",
+                "remote": "Controle remoto",
+                "scale": "Balança",
+                "security_camera": "Câmera de segurança",
+                "smoke_detector": "Detector de fumaça",
+                "sprinkler": "Irrigador",
+                "tablet": "Tablet",
+                "television": "Televisão",
+                "thermostat": "Termostato",
+                "toaster": "Torradeira",
+                "vacuum": "Aspirador",
+                "washer_dryer": "Lava e seca",
+                "watch": "Relógio"
             }
         }
     },
@@ -529,6 +635,53 @@
             },
             "profile_assignment": {
                 "name": "Perfil"
+            },
+            "device_type": {
+                "name": "Tipo de dispositivo",
+                "state": {
+                    "air_conditioner": "Ar-condicionado",
+                    "air_purifier": "Purificador de ar",
+                    "alarm_system": "Sistema de alarme",
+                    "audio": "Áudio",
+                    "bed": "Cama",
+                    "cable_box": "Decodificador de TV",
+                    "car": "Carro",
+                    "coffee_maker": "Cafeteira",
+                    "desktop_computer": "Computador de mesa",
+                    "digital_assistant": "Assistente digital",
+                    "door_bell": "Campainha",
+                    "door_lock": "Fechadura",
+                    "e_reader": "Leitor de e-books",
+                    "exercise_bike": "Bicicleta ergométrica",
+                    "fan": "Ventilador",
+                    "game_console": "Console de jogos",
+                    "garage_door": "Portão de garagem",
+                    "generic": "Genérico",
+                    "hard_drive": "Disco rígido",
+                    "hub": "Hub",
+                    "laptop_computer": "Notebook",
+                    "light": "Luz",
+                    "media_streamer": "Streaming de mídia",
+                    "network_equipment": "Equipamento de rede",
+                    "oven": "Forno",
+                    "pet_device": "Dispositivo para pets",
+                    "phone": "Telefone",
+                    "plug": "Tomada",
+                    "printer": "Impressora",
+                    "refrigerator": "Geladeira",
+                    "remote": "Controle remoto",
+                    "scale": "Balança",
+                    "security_camera": "Câmera de segurança",
+                    "smoke_detector": "Detector de fumaça",
+                    "sprinkler": "Irrigador",
+                    "tablet": "Tablet",
+                    "television": "Televisão",
+                    "thermostat": "Termostato",
+                    "toaster": "Torradeira",
+                    "vacuum": "Aspirador",
+                    "washer_dryer": "Lava e seca",
+                    "watch": "Relógio"
+                }
             }
         },
         "sensor": {
@@ -835,6 +988,9 @@
             },
             "guest_network_password": {
                 "name": "Senha da rede de convidados"
+            },
+            "nickname": {
+                "name": "Apelido"
             }
         },
         "time": {
@@ -878,6 +1034,15 @@
         },
         "timeout": {
             "message": "Tempo limite esgotado na comunicação com a API do eero."
+        },
+        "device_not_found": {
+            "message": "Nenhum dispositivo da rede eero corresponde a {device}."
+        },
+        "device_ambiguous": {
+            "message": "{count} dispositivos das redes eero correspondem a {device}; informe também um endereço MAC ou uma rede de destino."
+        },
+        "entity_without_device": {
+            "message": "{entity_id} não pertence a um dispositivo."
         }
     },
     "issues": {

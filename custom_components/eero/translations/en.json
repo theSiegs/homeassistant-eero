@@ -369,6 +369,66 @@
                     "description": "(Optional) Switch both families back to automatic (ISP-provided) DNS, ignoring ipv4/ipv6. Defaults to false."
                 }
             }
+        },
+        "set_device_nickname": {
+            "name": "Set device nickname",
+            "description": "Set the name the eero app shows for a device on the network.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Optional) Name(s) or ID(s) of the network(s) to look for the device on. Defaults to every network."
+                },
+                "device_id": {
+                    "name": "Device",
+                    "description": "(Optional) A Home Assistant device: an eero client, or any device that lists the client's MAC address (an ESPHome node, for example)."
+                },
+                "entity_id": {
+                    "name": "Entity",
+                    "description": "(Optional) An entity of the device, instead of the device itself."
+                },
+                "mac": {
+                    "name": "MAC address",
+                    "description": "(Optional) The device's MAC address."
+                },
+                "ip": {
+                    "name": "IP address",
+                    "description": "(Optional) The device's current IP address."
+                },
+                "nickname": {
+                    "name": "Nickname",
+                    "description": "(Required) The new name."
+                }
+            }
+        },
+        "set_device_type": {
+            "name": "Set device type",
+            "description": "Set the type (category and icon) the eero app shows for a device on the network.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Optional) Name(s) or ID(s) of the network(s) to look for the device on. Defaults to every network."
+                },
+                "device_id": {
+                    "name": "Device",
+                    "description": "(Optional) A Home Assistant device: an eero client, or any device that lists the client's MAC address (an ESPHome node, for example)."
+                },
+                "entity_id": {
+                    "name": "Entity",
+                    "description": "(Optional) An entity of the device, instead of the device itself."
+                },
+                "mac": {
+                    "name": "MAC address",
+                    "description": "(Optional) The device's MAC address."
+                },
+                "ip": {
+                    "name": "IP address",
+                    "description": "(Optional) The device's current IP address."
+                },
+                "device_type": {
+                    "name": "Device type",
+                    "description": "(Required) The new type."
+                }
+            }
         }
     },
     "selector": {
@@ -392,6 +452,52 @@
                 "eeros_data_usage_summary_day": "Eeros Data Usage Summary Day",
                 "app_events": "App Events",
                 "notifications_has_unread": "Unread Notifications"
+            }
+        },
+        "device_type": {
+            "options": {
+                "air_conditioner": "Air conditioner",
+                "air_purifier": "Air purifier",
+                "alarm_system": "Alarm system",
+                "audio": "Audio",
+                "bed": "Bed",
+                "cable_box": "Cable box",
+                "car": "Car",
+                "coffee_maker": "Coffee maker",
+                "desktop_computer": "Desktop computer",
+                "digital_assistant": "Digital assistant",
+                "door_bell": "Doorbell",
+                "door_lock": "Door lock",
+                "e_reader": "E-reader",
+                "exercise_bike": "Exercise bike",
+                "fan": "Fan",
+                "game_console": "Game console",
+                "garage_door": "Garage door",
+                "generic": "Generic",
+                "hard_drive": "Hard drive",
+                "hub": "Hub",
+                "laptop_computer": "Laptop",
+                "light": "Light",
+                "media_streamer": "Media streamer",
+                "network_equipment": "Network equipment",
+                "oven": "Oven",
+                "pet_device": "Pet device",
+                "phone": "Phone",
+                "plug": "Plug",
+                "printer": "Printer",
+                "refrigerator": "Refrigerator",
+                "remote": "Remote",
+                "scale": "Scale",
+                "security_camera": "Security camera",
+                "smoke_detector": "Smoke detector",
+                "sprinkler": "Sprinkler",
+                "tablet": "Tablet",
+                "television": "Television",
+                "thermostat": "Thermostat",
+                "toaster": "Toaster",
+                "vacuum": "Vacuum",
+                "washer_dryer": "Washer/dryer",
+                "watch": "Watch"
             }
         }
     },
@@ -529,6 +635,53 @@
             },
             "profile_assignment": {
                 "name": "Profile"
+            },
+            "device_type": {
+                "name": "Device type",
+                "state": {
+                    "air_conditioner": "Air conditioner",
+                    "air_purifier": "Air purifier",
+                    "alarm_system": "Alarm system",
+                    "audio": "Audio",
+                    "bed": "Bed",
+                    "cable_box": "Cable box",
+                    "car": "Car",
+                    "coffee_maker": "Coffee maker",
+                    "desktop_computer": "Desktop computer",
+                    "digital_assistant": "Digital assistant",
+                    "door_bell": "Doorbell",
+                    "door_lock": "Door lock",
+                    "e_reader": "E-reader",
+                    "exercise_bike": "Exercise bike",
+                    "fan": "Fan",
+                    "game_console": "Game console",
+                    "garage_door": "Garage door",
+                    "generic": "Generic",
+                    "hard_drive": "Hard drive",
+                    "hub": "Hub",
+                    "laptop_computer": "Laptop",
+                    "light": "Light",
+                    "media_streamer": "Media streamer",
+                    "network_equipment": "Network equipment",
+                    "oven": "Oven",
+                    "pet_device": "Pet device",
+                    "phone": "Phone",
+                    "plug": "Plug",
+                    "printer": "Printer",
+                    "refrigerator": "Refrigerator",
+                    "remote": "Remote",
+                    "scale": "Scale",
+                    "security_camera": "Security camera",
+                    "smoke_detector": "Smoke detector",
+                    "sprinkler": "Sprinkler",
+                    "tablet": "Tablet",
+                    "television": "Television",
+                    "thermostat": "Thermostat",
+                    "toaster": "Toaster",
+                    "vacuum": "Vacuum",
+                    "washer_dryer": "Washer/dryer",
+                    "watch": "Watch"
+                }
             }
         },
         "sensor": {
@@ -835,6 +988,9 @@
             },
             "guest_network_password": {
                 "name": "Guest network password"
+            },
+            "nickname": {
+                "name": "Nickname"
             }
         },
         "time": {
@@ -878,6 +1034,15 @@
         },
         "timeout": {
             "message": "Timed out talking to the eero API."
+        },
+        "device_not_found": {
+            "message": "No device on the eero network matches {device}."
+        },
+        "device_ambiguous": {
+            "message": "{count} devices on the eero networks match {device}; also give a MAC address or a target network."
+        },
+        "entity_without_device": {
+            "message": "{entity_id} does not belong to a device."
         }
     },
     "issues": {

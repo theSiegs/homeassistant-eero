@@ -340,6 +340,8 @@ Their state comes from the profile's DNS-policy settings, read in the daily tier
 | Paused | switch | Pauses the device's internet access. | |
 | Blocked | switch | Blocks the device from the network, or unblocks it. | Daily tier |
 | Profile | select | Moves the device to a profile, or to none. | Only on networks with at least one profile selected |
+| Nickname | text | The name the eero app shows for the device. | |
+| Device type | select | The type the eero app shows for the device, which sets its category and icon. | |
 | IP Address | sensor | The device's IP address. | |
 | Last Active | sensor | When the device was last active. | |
 | Signal Strength | sensor | Wi-Fi signal, in dBm. | Wireless only |
@@ -482,6 +484,42 @@ data:
     - 1.0.0.1
   ipv6:
     - "2606:4700:4700::1111"
+```
+
+### Action: `eero.set_device_nickname`
+
+Sets the name the eero app shows for a device on the network. Name the device with any of `mac`, `ip`, `device_id` or `entity_id`; when several are given, the device must match all of them. Every device the network reports is searched, including devices that have no entities in Home Assistant, so a device that has just joined can be named right away. `device_id` can be the eero client's own device, or any Home Assistant device that lists the client's MAC address, such as an ESPHome node. The action fails without writing when no device matches, or when more than one does (eero keeps the last IP of an offline device, so an IP alone can match two). Nothing is sent when the device already has the name. A client that already has a device in Home Assistant keeps its old device name there until the integration is reloaded; its entity IDs do not change.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `nickname` | Yes | The new name. |
+| `mac` | No | The device's MAC address, in any notation. |
+| `ip` | No | The device's current IP address. |
+| `device_id` | No | A Home Assistant device. |
+| `entity_id` | No | An entity of the device, instead of the device. |
+| `target_network` | No | Network name(s) or ID(s) to look for the device on. Default: all networks. |
+
+```yaml
+action: eero.set_device_nickname
+data:
+  mac: "aa:bb:cc:dd:ee:ff"
+  nickname: Office printer
+```
+
+### Action: `eero.set_device_type`
+
+Sets the type the eero app shows for a device, which sets its category and icon. The device is named as for `eero.set_device_nickname`. Nothing is sent when the device already has the type.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `device_type` | Yes | The new type. Valid values: `air_conditioner`, `air_purifier`, `alarm_system`, `audio`, `bed`, `cable_box`, `car`, `coffee_maker`, `desktop_computer`, `digital_assistant`, `door_bell`, `door_lock`, `e_reader`, `exercise_bike`, `fan`, `game_console`, `garage_door`, `generic`, `hard_drive`, `hub`, `laptop_computer`, `light`, `media_streamer`, `network_equipment`, `oven`, `pet_device`, `phone`, `plug`, `printer`, `refrigerator`, `remote`, `scale`, `security_camera`, `smoke_detector`, `sprinkler`, `tablet`, `television`, `thermostat`, `toaster`, `vacuum`, `washer_dryer`, `watch`. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | No | As for `eero.set_device_nickname`. |
+
+```yaml
+action: eero.set_device_type
+data:
+  ip: 192.0.2.10
+  device_type: printer
 ```
 
 ## Examples

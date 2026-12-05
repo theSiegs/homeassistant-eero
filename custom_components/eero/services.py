@@ -7,6 +7,7 @@ is configured; each handler skips entries that are not loaded.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+import re
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -17,12 +18,18 @@ if TYPE_CHECKING:
 else:
     import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    entity_registry as er,
+)
 
 from .api import EeroAuthenticationException, EeroException
-from .api.const import SUPPORTED_APPS
+from .api.client import EeroClient
+from .api.const import DEVICE_TYPES, SUPPORTED_APPS
 from .api.network import EeroNetwork
 from .const import (
     ATTR_AUTOMATIC,
@@ -30,6 +37,7 @@ from .const import (
     ATTR_CLIENT_PORT,
     ATTR_DELETE_FORWARDS,
     ATTR_DESCRIPTION,
+    ATTR_DEVICE_TYPE,
     ATTR_ENABLED,
     ATTR_FORWARD,
     ATTR_GATEWAY_PORT,
@@ -37,6 +45,7 @@ from .const import (
     ATTR_IPV4,
     ATTR_IPV6,
     ATTR_MAC,
+    ATTR_NICKNAME,
     ATTR_PROTOCOL,
     ATTR_PUBLIC_STATIC_IP,
     ATTR_RESERVATION,
@@ -50,6 +59,8 @@ from .const import (
     SERVICE_DELETE_RESERVATION,
     SERVICE_SET_BLOCKED_APPS,
     SERVICE_SET_CUSTOM_DNS,
+    SERVICE_SET_DEVICE_NICKNAME,
+    SERVICE_SET_DEVICE_TYPE,
     TIER_DAILY,
     TIER_FAST,
 )
@@ -119,6 +130,38 @@ SET_CUSTOM_DNS_SCHEMA = vol.Schema(
         vol.Optional(ATTR_IPV6): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional(ATTR_AUTOMATIC, default=False): cv.boolean,
     }
+)
+
+# A client is found by any of these; every one given must match it.
+_DEVICE_KEYS = (ATTR_DEVICE_ID, ATTR_ENTITY_ID, ATTR_MAC, ATTR_IP)
+_DEVICE_TARGET = {
+    vol.Optional(ATTR_TARGET_NETWORK, default=[]): _TARGETS,
+    vol.Optional(ATTR_DEVICE_ID): cv.string,
+    vol.Optional(ATTR_ENTITY_ID): cv.entity_id,
+    vol.Optional(ATTR_MAC): cv.string,
+    vol.Optional(ATTR_IP): cv.string,
+}
+
+SET_DEVICE_NICKNAME_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_DEVICE_TARGET,
+            vol.Required(ATTR_NICKNAME): vol.All(cv.string, str.strip, vol.Length(min=1)),
+        }
+    ),
+    cv.has_at_least_one_key(*_DEVICE_KEYS),
+)
+
+# eero-api forwards the type unchanged and the API may accept a value the
+# app cannot show: only the known types are allowed.
+SET_DEVICE_TYPE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_DEVICE_TARGET,
+            vol.Required(ATTR_DEVICE_TYPE): vol.All(cv.string, vol.In(DEVICE_TYPES)),
+        }
+    ),
+    cv.has_at_least_one_key(*_DEVICE_KEYS),
 )
 
 
@@ -275,6 +318,148 @@ async def _async_set_custom_dns(service: ServiceCall) -> None:
     )
 
 
+def _bare_mac(value: str) -> str:
+    """A MAC address as lowercase hex digits alone, whatever its separators."""
+    return re.sub(r"[^0-9a-f]", "", value.lower())
+
+
+def _ha_device_ids(hass: HomeAssistant, data: dict[str, Any]) -> list[str]:
+    """The Home Assistant devices the action names, directly or by an entity."""
+    device_ids: list[str] = []
+    if device_id := data.get(ATTR_DEVICE_ID):
+        device_ids.append(device_id)
+    if entity_id := data.get(ATTR_ENTITY_ID):
+        entity = er.async_get(hass).async_get(entity_id)
+        if entity is None or entity.device_id is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="entity_without_device",
+                translation_placeholders={"entity_id": entity_id},
+            )
+        device_ids.append(entity.device_id)
+    return device_ids
+
+
+def _device_matcher(
+    hass: HomeAssistant, device_id: str
+) -> Callable[[ConfigEntry, EeroClient], bool]:
+    """Match the eero clients a Home Assistant device stands for.
+
+    An eero client device matches by its own identifier. Any other device
+    (an ESPHome node, a TV) matches by the MAC addresses it lists as network
+    connections, so a device can be renamed from its own page.
+    """
+    device = dr.async_get(hass).async_get(device_id)
+    if device is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="device_not_found",
+            translation_placeholders={"device": device_id},
+        )
+    identifiers = {value for domain, value in device.identifiers if domain == DOMAIN}
+    # A child device (newer Home Assistant releases) lists no connections.
+    macs = (
+        {
+            _bare_mac(value)
+            for kind, value in device.connections
+            if kind == dr.CONNECTION_NETWORK_MAC
+        }
+        if isinstance(device, dr.DeviceEntry)
+        else set()
+    )
+
+    def matches(entry: ConfigEntry, client: EeroClient) -> bool:
+        if client.id in identifiers and entry.entry_id in device.config_entries:
+            return True
+        return bool(client.mac and _bare_mac(client.mac) in macs)
+
+    return matches
+
+
+def _find_client(
+    hass: HomeAssistant, data: dict[str, Any]
+) -> tuple[ConfigEntry, EeroRuntime, EeroClient]:
+    """Return the one client of a loaded entry that the action names.
+
+    Every way of naming it that is given must match: a MAC, an IP, a Home
+    Assistant device or an entity of one. Every client the network reports
+    is searched, not only those configured as entities, so a device that
+    just joined can be named before it is tracked. Raises when no client or
+    more than one matches.
+    """
+    target_network = data[ATTR_TARGET_NETWORK]
+    mac = _bare_mac(data[ATTR_MAC]) if ATTR_MAC in data else None
+    ip = data.get(ATTR_IP)
+    matchers = [_device_matcher(hass, device_id) for device_id in _ha_device_ids(hass, data)]
+    found: list[tuple[ConfigEntry, EeroRuntime, EeroClient]] = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is not ConfigEntryState.LOADED:
+            continue
+        runtime: EeroRuntime = entry.runtime_data
+        for network in runtime.account.networks:
+            if target_network and not (
+                network.id in target_network or network.name in target_network
+            ):
+                continue
+            for client in network.clients:
+                if mac is not None and _bare_mac(client.mac or "") != mac:
+                    continue
+                if ip is not None and client.ip != ip:
+                    continue
+                if not all(match(entry, client) for match in matchers):
+                    continue
+                found.append((entry, runtime, client))
+    description = ", ".join(
+        str(data[key]) for key in _DEVICE_KEYS if key in data
+    )
+    if not found:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="device_not_found",
+            translation_placeholders={"device": description},
+        )
+    if len(found) > 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="device_ambiguous",
+            translation_placeholders={"device": description, "count": str(len(found))},
+        )
+    return found[0]
+
+
+async def _async_client_action(
+    hass: HomeAssistant,
+    data: dict[str, Any],
+    attribute: str,
+    method: str,
+) -> None:
+    """Set one attribute of the client the action names, then re-read devices.
+
+    Read-compare-skip, as eero-api asks for every write: a value that
+    already matches is not sent again. Devices are read by the fast tier.
+    """
+    entry, runtime, client = _find_client(hass, data)
+    value = data[attribute]
+    if getattr(client, attribute) == value:
+        return
+    failures = _ActionFailures(hass)
+    await failures.run(entry, getattr(client, method)(value))
+    await runtime.coordinator(TIER_FAST).async_request_refresh()
+    failures.raise_if_any()
+
+
+async def _async_set_device_nickname(service: ServiceCall) -> None:
+    await _async_client_action(
+        service.hass, dict(service.data), ATTR_NICKNAME, "async_set_nickname"
+    )
+
+
+async def _async_set_device_type(service: ServiceCall) -> None:
+    await _async_client_action(
+        service.hass, dict(service.data), ATTR_DEVICE_TYPE, "async_set_device_type"
+    )
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's actions."""
@@ -313,4 +498,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_SET_CUSTOM_DNS,
         _async_set_custom_dns,
         schema=SET_CUSTOM_DNS_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_DEVICE_NICKNAME,
+        _async_set_device_nickname,
+        schema=SET_DEVICE_NICKNAME_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_DEVICE_TYPE,
+        _async_set_device_type,
+        schema=SET_DEVICE_TYPE_SCHEMA,
     )

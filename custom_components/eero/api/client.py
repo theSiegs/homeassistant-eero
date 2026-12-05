@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 from eero.exceptions import EeroException
 
-from .const import DEVICE_CATEGORY_TYPE_MAP
+from .const import DEVICE_CATEGORY_TYPE_MAP, DEVICE_TYPES
 from .resource import EeroResource
 
 if TYPE_CHECKING:
@@ -218,6 +218,32 @@ class EeroClient(EeroResource):
         return self.data.get("device_type")
 
     @property
+    def device_type_options(self) -> list[str]:
+        """Every device type eero is known to accept, plus the current one.
+
+        The current type is kept even when it is not one of the known types,
+        so a select never reports a state outside its own options.
+        """
+        current = self.device_type
+        if current and current not in DEVICE_TYPES:
+            return [*DEVICE_TYPES, current]
+        return list(DEVICE_TYPES)
+
+    async def async_set_device_type(self, value: str) -> None:
+        """Set the device type (the category and icon the eero app shows).
+
+        eero-api's set_device_type is live-verified on the default 2.2
+        device endpoint. The caller compares first and skips a write that
+        changes nothing.
+        """
+        await self.api.call(
+            self.api.sdk.devices.set_device_type(
+                self.network.known_id, cast("str", self.mac), value
+            ),
+            name=f"/2.2/networks/{self.network.id}/devices/{self.mac}",
+        )
+
+    @property
     def hostname(self) -> str | None:
         """Hostname."""
         return self.data.get("hostname")
@@ -323,6 +349,19 @@ class EeroClient(EeroResource):
     def nickname(self) -> str | None:
         """Nickname."""
         return self.data.get("nickname")
+
+    async def async_set_nickname(self, value: str) -> None:
+        """Set the nickname (the name the eero app shows).
+
+        eero-api sends it to the 2.3 device endpoint: the same PUT on 2.2
+        answers 200 and is silently dropped.
+        """
+        await self.api.call(
+            self.api.sdk.devices.set_device_nickname(
+                self.network.known_id, cast("str", self.mac), value
+            ),
+            name=f"/2.3/networks/{self.network.id}/devices",
+        )
 
     @property
     def paused(self) -> bool | None:

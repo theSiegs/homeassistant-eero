@@ -187,6 +187,11 @@ WRITES = [
     ("client.internet_backup", "client", "async_set_secondary_wan_allow_access", (False,),
      ("PUT", f"/2.3/networks/{NETWORK_ID}/devices/{MAC}",
       {"json": {"secondary_wan_deny_access": True}})),
+    ("client.nickname", "client", "async_set_nickname", ("Office printer",),
+     ("PUT", f"/2.3/networks/{NETWORK_ID}/devices/{MAC}", {"json": {"nickname": "Office printer"}})),
+    # The device type is live-verified on the default 2.2 endpoint.
+    ("client.device_type", "client", "async_set_device_type", ("printer",),
+     ("PUT", f"{NETWORK_URL}/devices/{MAC}", {"json": {"device_type": "printer"}})),
     ("client.block", "client", "async_set_blocked", (True,),
      ("POST", f"{NETWORK_URL}/blacklist", {"data": {"mac": MAC}})),
     ("client.unblock", "client", "async_set_blocked", (False,),
