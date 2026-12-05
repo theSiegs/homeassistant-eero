@@ -11,9 +11,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import EeroConfigEntry
 from .entity import (
+    KIND_CLIENTS,
     KIND_NETWORK,
     EeroEntity,
     EeroEntityDescription,
+    async_setup_platform_entities,
     build_entities,
 )
 
@@ -47,6 +49,18 @@ TEXT_DESCRIPTIONS: list[EeroTextEntityDescription] = [
 ]
 
 
+# Kept apart from the network's: the network has a nickname property of its
+# own (its nickname label), which must not become an entity.
+CLIENT_TEXT_DESCRIPTIONS: list[EeroTextEntityDescription] = [
+    EeroTextEntityDescription(
+        key="nickname",
+        translation_key="nickname",
+        mode=TextMode.TEXT,
+        native_min=1,
+    ),
+]
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: EeroConfigEntry,
@@ -60,6 +74,13 @@ async def async_setup_entry(
             EeroTextEntity,
             (KIND_NETWORK,),
         )
+    )
+    async_setup_platform_entities(
+        config_entry,
+        CLIENT_TEXT_DESCRIPTIONS,
+        EeroTextEntity,
+        (KIND_CLIENTS,),
+        async_add_entities,
     )
 
 

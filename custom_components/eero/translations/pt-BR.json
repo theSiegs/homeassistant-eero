@@ -369,6 +369,360 @@
                     "description": "(Opcional) Retorna as duas famílias para o DNS automático (fornecido pelo provedor), ignorando ipv4/ipv6. O padrão é falso."
                 }
             }
+        },
+        "set_device_nickname": {
+            "name": "Definir apelido do dispositivo",
+            "description": "Define o nome que o app eero mostra para um dispositivo da rede.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                },
+                "nickname": {
+                    "name": "Apelido",
+                    "description": "(Obrigatório) O novo nome."
+                }
+            }
+        },
+        "set_device_type": {
+            "name": "Definir tipo do dispositivo",
+            "description": "Define o tipo (categoria e ícone) que o app eero mostra para um dispositivo da rede.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                },
+                "device_type": {
+                    "name": "Tipo de dispositivo",
+                    "description": "(Obrigatório) O novo tipo."
+                }
+            }
+        },
+        "set_device_profile": {
+            "name": "Definir perfil do dispositivo",
+            "description": "Move um dispositivo da rede para um perfil.",
+            "fields": {
+                "profile": {
+                    "name": "Perfil",
+                    "description": "(Obrigatório) O nome ou ID do perfil. O eero retira o dispositivo do perfil anterior. Não é possível retirar o dispositivo de todos os perfis por aqui."
+                },
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                }
+            }
+        },
+        "pause_device": {
+            "name": "Pausar dispositivo",
+            "description": "Pausa ou retoma o acesso à internet de um dispositivo.",
+            "fields": {
+                "paused": {
+                    "name": "Pausado",
+                    "description": "(Obrigatório) Verdadeiro para pausar, falso para retomar."
+                },
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                }
+            }
+        },
+        "block_device": {
+            "name": "Bloquear dispositivo",
+            "description": "Bloqueia um dispositivo na rede, ou o desbloqueia.",
+            "fields": {
+                "blocked": {
+                    "name": "Bloqueado",
+                    "description": "(Obrigatório) Verdadeiro para bloquear, falso para desbloquear."
+                },
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o dispositivo será procurado. Por padrão, todas as redes."
+                },
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "(Opcional) Um dispositivo do Home Assistant: um cliente eero, ou qualquer dispositivo que informe o endereço MAC do cliente (um nó ESPHome, por exemplo)."
+                },
+                "entity_id": {
+                    "name": "Entidade",
+                    "description": "(Opcional) Uma entidade do dispositivo, em vez do próprio dispositivo."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O endereço MAC do dispositivo."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O endereço IP atual do dispositivo."
+                }
+            }
+        },
+        "update_reservation": {
+            "name": "Atualizar reserva",
+            "description": "Altera uma reserva de DHCP. Campos omitidos mantêm o valor.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Obrigatório) Nome(s) ou ID(s) da(s) rede(s) da reserva."
+                },
+                "reservation": {
+                    "name": "Reserva",
+                    "description": "(Obrigatório) O ID da reserva, do sensor Reservas."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O novo endereço IP reservado."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O novo endereço MAC."
+                },
+                "description": {
+                    "name": "Descrição",
+                    "description": "(Opcional) O novo rótulo."
+                },
+                "public_static_ip": {
+                    "name": "IP público estático",
+                    "description": "(Opcional) Se a reserva também tem um IP público estático."
+                }
+            }
+        },
+        "update_port_forward": {
+            "name": "Atualizar redirecionamento de porta",
+            "description": "Altera um redirecionamento de porta. Campos omitidos mantêm o valor.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Obrigatório) Nome(s) ou ID(s) da(s) rede(s) do redirecionamento."
+                },
+                "forward": {
+                    "name": "Redirecionamento",
+                    "description": "(Obrigatório) O ID do redirecionamento, do sensor Redirecionamentos de porta."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O novo endereço IP interno."
+                },
+                "client_port": {
+                    "name": "Porta do cliente",
+                    "description": "(Opcional) A nova porta interna."
+                },
+                "gateway_port": {
+                    "name": "Porta do gateway",
+                    "description": "(Opcional) A nova porta externa."
+                },
+                "protocol": {
+                    "name": "Protocolo",
+                    "description": "(Opcional) O novo protocolo, por exemplo tcp ou udp."
+                },
+                "description": {
+                    "name": "Descrição",
+                    "description": "(Opcional) O novo rótulo."
+                },
+                "enabled": {
+                    "name": "Ativado",
+                    "description": "(Opcional) Se o redirecionamento está ativo."
+                }
+            }
+        },
+        "create_schedule": {
+            "name": "Criar pausa programada",
+            "description": "Adiciona uma pausa programada a um perfil. Nada é enviado se já existir uma pausa idêntica.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o perfil será procurado. Por padrão, todas as redes."
+                },
+                "profile": {
+                    "name": "Perfil",
+                    "description": "(Obrigatório) O nome ou ID do perfil."
+                },
+                "name": {
+                    "name": "Nome",
+                    "description": "(Obrigatório) O nome da pausa."
+                },
+                "days": {
+                    "name": "Dias",
+                    "description": "(Obrigatório) Os dias em que se aplica."
+                },
+                "start": {
+                    "name": "Início",
+                    "description": "(Obrigatório) Quando a pausa começa."
+                },
+                "end": {
+                    "name": "Fim",
+                    "description": "(Obrigatório) Quando a pausa termina."
+                },
+                "enabled": {
+                    "name": "Ativada",
+                    "description": "(Opcional) Se a pausa está ativa. Padrão: verdadeiro."
+                }
+            }
+        },
+        "update_schedule": {
+            "name": "Atualizar pausa programada",
+            "description": "Altera uma pausa programada de um perfil. Campos omitidos mantêm o valor.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o perfil será procurado. Por padrão, todas as redes."
+                },
+                "profile": {
+                    "name": "Perfil",
+                    "description": "(Obrigatório) O nome ou ID do perfil."
+                },
+                "schedule": {
+                    "name": "Pausa programada",
+                    "description": "(Obrigatório) O nome ou ID da pausa, do sensor Pausas programadas do perfil."
+                },
+                "name": {
+                    "name": "Nome",
+                    "description": "(Opcional) O novo nome."
+                },
+                "days": {
+                    "name": "Dias",
+                    "description": "(Opcional) Os novos dias."
+                },
+                "start": {
+                    "name": "Início",
+                    "description": "(Opcional) O novo horário de início."
+                },
+                "end": {
+                    "name": "Fim",
+                    "description": "(Opcional) O novo horário de término."
+                },
+                "enabled": {
+                    "name": "Ativada",
+                    "description": "(Opcional) Se a pausa está ativa."
+                }
+            }
+        },
+        "delete_schedule": {
+            "name": "Excluir pausa programada",
+            "description": "Exclui uma pausa programada de um perfil.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o perfil será procurado. Por padrão, todas as redes."
+                },
+                "profile": {
+                    "name": "Perfil",
+                    "description": "(Obrigatório) O nome ou ID do perfil."
+                },
+                "schedule": {
+                    "name": "Pausa programada",
+                    "description": "(Obrigatório) O nome ou ID da pausa, do sensor Pausas programadas do perfil."
+                }
+            }
+        },
+        "create_profile": {
+            "name": "Criar perfil",
+            "description": "Cria um perfil vazio. Nada é enviado se a rede já tem um perfil com esse nome. Adicione-o nas opções da integração para obter as entidades.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Obrigatório) Nome(s) ou ID(s) da(s) rede(s) em que o perfil será criado."
+                },
+                "name": {
+                    "name": "Nome",
+                    "description": "(Obrigatório) O nome do perfil."
+                }
+            }
+        },
+        "rename_profile": {
+            "name": "Renomear perfil",
+            "description": "Renomeia um perfil.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o perfil será procurado. Por padrão, todas as redes."
+                },
+                "profile": {
+                    "name": "Perfil",
+                    "description": "(Obrigatório) O nome ou ID do perfil."
+                },
+                "name": {
+                    "name": "Nome",
+                    "description": "(Obrigatório) O novo nome."
+                }
+            }
+        },
+        "delete_profile": {
+            "name": "Excluir perfil",
+            "description": "Exclui um perfil. Os dispositivos dele ficam sem perfil.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Opcional) Nome(s) ou ID(s) da(s) rede(s) em que o perfil será procurado. Por padrão, todas as redes."
+                },
+                "profile": {
+                    "name": "Perfil",
+                    "description": "(Obrigatório) O nome ou ID do perfil."
+                }
+            }
         }
     },
     "selector": {
@@ -392,6 +746,63 @@
                 "eeros_data_usage_summary_day": "Resumo de uso de dados dos eeros (dia)",
                 "app_events": "Eventos do aplicativo",
                 "notifications_has_unread": "Notificações não lidas"
+            }
+        },
+        "device_type": {
+            "options": {
+                "air_conditioner": "Ar-condicionado",
+                "air_purifier": "Purificador de ar",
+                "alarm_system": "Sistema de alarme",
+                "audio": "Áudio",
+                "bed": "Cama",
+                "cable_box": "Decodificador de TV",
+                "car": "Carro",
+                "coffee_maker": "Cafeteira",
+                "desktop_computer": "Computador de mesa",
+                "digital_assistant": "Assistente digital",
+                "door_bell": "Campainha",
+                "door_lock": "Fechadura",
+                "e_reader": "Leitor de e-books",
+                "exercise_bike": "Bicicleta ergométrica",
+                "fan": "Ventilador",
+                "game_console": "Console de jogos",
+                "garage_door": "Portão de garagem",
+                "generic": "Genérico",
+                "hard_drive": "Disco rígido",
+                "hub": "Hub",
+                "laptop_computer": "Notebook",
+                "light": "Luz",
+                "media_streamer": "Streaming de mídia",
+                "network_equipment": "Equipamento de rede",
+                "oven": "Forno",
+                "pet_device": "Dispositivo para pets",
+                "phone": "Telefone",
+                "plug": "Tomada",
+                "printer": "Impressora",
+                "refrigerator": "Geladeira",
+                "remote": "Controle remoto",
+                "scale": "Balança",
+                "security_camera": "Câmera de segurança",
+                "smoke_detector": "Detector de fumaça",
+                "sprinkler": "Irrigador",
+                "tablet": "Tablet",
+                "television": "Televisão",
+                "thermostat": "Termostato",
+                "toaster": "Torradeira",
+                "vacuum": "Aspirador",
+                "washer_dryer": "Lava e seca",
+                "watch": "Relógio"
+            }
+        },
+        "weekday": {
+            "options": {
+                "monday": "Segunda-feira",
+                "tuesday": "Terça-feira",
+                "wednesday": "Quarta-feira",
+                "thursday": "Quinta-feira",
+                "friday": "Sexta-feira",
+                "saturday": "Sábado",
+                "sunday": "Domingo"
             }
         }
     },
@@ -529,6 +940,53 @@
             },
             "profile_assignment": {
                 "name": "Perfil"
+            },
+            "device_type": {
+                "name": "Tipo de dispositivo",
+                "state": {
+                    "air_conditioner": "Ar-condicionado",
+                    "air_purifier": "Purificador de ar",
+                    "alarm_system": "Sistema de alarme",
+                    "audio": "Áudio",
+                    "bed": "Cama",
+                    "cable_box": "Decodificador de TV",
+                    "car": "Carro",
+                    "coffee_maker": "Cafeteira",
+                    "desktop_computer": "Computador de mesa",
+                    "digital_assistant": "Assistente digital",
+                    "door_bell": "Campainha",
+                    "door_lock": "Fechadura",
+                    "e_reader": "Leitor de e-books",
+                    "exercise_bike": "Bicicleta ergométrica",
+                    "fan": "Ventilador",
+                    "game_console": "Console de jogos",
+                    "garage_door": "Portão de garagem",
+                    "generic": "Genérico",
+                    "hard_drive": "Disco rígido",
+                    "hub": "Hub",
+                    "laptop_computer": "Notebook",
+                    "light": "Luz",
+                    "media_streamer": "Streaming de mídia",
+                    "network_equipment": "Equipamento de rede",
+                    "oven": "Forno",
+                    "pet_device": "Dispositivo para pets",
+                    "phone": "Telefone",
+                    "plug": "Tomada",
+                    "printer": "Impressora",
+                    "refrigerator": "Geladeira",
+                    "remote": "Controle remoto",
+                    "scale": "Balança",
+                    "security_camera": "Câmera de segurança",
+                    "smoke_detector": "Detector de fumaça",
+                    "sprinkler": "Irrigador",
+                    "tablet": "Tablet",
+                    "television": "Televisão",
+                    "thermostat": "Termostato",
+                    "toaster": "Torradeira",
+                    "vacuum": "Aspirador",
+                    "washer_dryer": "Lava e seca",
+                    "watch": "Relógio"
+                }
             }
         },
         "sensor": {
@@ -598,6 +1056,9 @@
                 "state_attributes": {
                     "forwards": {
                         "name": "IDs dos redirecionamentos"
+                    },
+                    "forward_list": {
+                        "name": "Redirecionamentos de porta"
                     }
                 }
             },
@@ -641,6 +1102,9 @@
                 "state_attributes": {
                     "reservations": {
                         "name": "IDs das reservas"
+                    },
+                    "reservation_list": {
+                        "name": "Reservas"
                     }
                 }
             },
@@ -710,6 +1174,14 @@
                     },
                     "devices": {
                         "name": "Dispositivos"
+                    }
+                }
+            },
+            "scheduled_pause_count": {
+                "name": "Pausas programadas",
+                "state_attributes": {
+                    "schedules": {
+                        "name": "Pausas programadas"
                     }
                 }
             }
@@ -835,6 +1307,9 @@
             },
             "guest_network_password": {
                 "name": "Senha da rede de convidados"
+            },
+            "nickname": {
+                "name": "Apelido"
             }
         },
         "time": {
@@ -878,6 +1353,33 @@
         },
         "timeout": {
             "message": "Tempo limite esgotado na comunicação com a API do eero."
+        },
+        "device_not_found": {
+            "message": "Nenhum dispositivo da rede eero corresponde a {device}."
+        },
+        "device_ambiguous": {
+            "message": "{count} dispositivos das redes eero correspondem a {device}; informe também um endereço MAC ou uma rede de destino."
+        },
+        "entity_without_device": {
+            "message": "{entity_id} não pertence a um dispositivo."
+        },
+        "no_profile_unsupported": {
+            "message": "O eero não permite retirar um dispositivo de todos os perfis pelo Home Assistant. Mova-o para outro perfil."
+        },
+        "profile_not_found": {
+            "message": "Nenhum perfil eero corresponde a {profile}."
+        },
+        "profile_ambiguous": {
+            "message": "{count} perfis eero correspondem a {profile}; informe o ID do perfil ou uma rede de destino."
+        },
+        "schedule_not_found": {
+            "message": "O perfil {profile} não tem a pausa programada {schedule}."
+        },
+        "schedule_ambiguous": {
+            "message": "{count} pausas programadas do perfil {profile} correspondem a {schedule}; informe o ID da pausa."
+        },
+        "profile_configured": {
+            "message": "O perfil {profile} está configurado nas opções da integração. Remova-o de lá primeiro e depois exclua-o."
         }
     },
     "issues": {

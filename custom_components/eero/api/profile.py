@@ -55,6 +55,26 @@ def _insight_sum(
     return None
 
 
+def pause_id(entry: dict[str, Any]) -> str | None:
+    """A scheduled pause's ID: the last segment of its own URL."""
+    url = entry.get("url")
+    if not isinstance(url, str):
+        return None
+    return url.rstrip("/").rsplit("/", 1)[-1] or None
+
+
+def _pause_details(entry: dict[str, Any]) -> dict[str, Any]:
+    """A scheduled pause as its ID, name, days, start, end and enabled state."""
+    return {
+        "id": pause_id(entry),
+        "name": entry.get("name"),
+        "days": list(entry.get("days") or []),
+        "start": entry.get("start"),
+        "end": entry.get("end"),
+        "enabled": entry.get("enabled"),
+    }
+
+
 class EeroProfile(EeroResource):
     """EeroProfile."""
 
@@ -477,6 +497,110 @@ class EeroProfile(EeroResource):
     def name_long(self) -> str:
         """Name long."""
         return f"{self.name} Profile"
+
+    @property
+    def scheduled_pauses(self) -> list[dict[str, Any]] | None:
+        """Every scheduled pause of this profile, Bedtime included.
+
+        Each as its ID (the last segment of its URL), name, days, start,
+        end and enabled state. None until the daily tier has read this
+        profile's schedules.
+        """
+        schedules = self.network.data.get("schedules")
+        if not isinstance(schedules, dict) or self.id not in schedules:
+            return None
+        return [_pause_details(entry) for entry in schedules.get(self.id) or [] if isinstance(entry, dict)]
+
+    @property
+    def scheduled_pause_count(self) -> int | None:
+        """How many scheduled pauses the profile has."""
+        pauses = self.scheduled_pauses
+        return None if pauses is None else len(pauses)
+
+    async def async_read_schedules(self) -> list[dict[str, Any]]:
+        """Read this profile's scheduled pauses now, each its raw element."""
+        entries = await self.api.call(
+            self.api.sdk.schedule.get_schedules(self.network.known_id, self.known_id),
+            name=f"{self.url}/schedule",
+        )
+        return [entry for entry in (entries if isinstance(entries, list) else []) if isinstance(entry, dict)]
+
+    async def async_create_schedule(
+        self, name: str, days: list[str], start: time, end: time, enabled: bool
+    ) -> None:
+        """Create a scheduled pause, unless an identical one exists.
+
+        Identical: the same name, days (in any order and case) and times.
+        """
+        wanted_days = {day.lower() for day in days}
+        hhmm_start, hhmm_end = start.strftime("%H:%M"), end.strftime("%H:%M")
+        for entry in await self.async_read_schedules():
+            if (
+                str(entry.get("name") or "").strip().lower() == name.strip().lower()
+                and {str(day).lower() for day in entry.get("days") or []} == wanted_days
+                and entry.get("start") == hhmm_start
+                and entry.get("end") == hhmm_end
+            ):
+                return
+        await self.api.call(
+            self.api.sdk.schedule.create_schedule(
+                self.network.known_id,
+                self.known_id,
+                name=name,
+                days=days,
+                start=hhmm_start,
+                end=hhmm_end,
+                enabled=enabled,
+            ),
+            name=f"{self.url}/schedules",
+        )
+
+    async def async_update_schedule(self, entry: dict[str, Any], changes: dict[str, Any]) -> None:
+        """Change fields of one scheduled pause, as read by async_read_schedules.
+
+        changes may hold name, days, start and end (as times) and enabled.
+        eero-api reads the pause again and sends all five fields, so a field
+        not given keeps its value; that read-merge-write is not atomic, so a
+        change made elsewhere at the same moment is overwritten. Nothing is
+        sent when nothing changes.
+        """
+        fields: dict[str, Any] = {
+            key: value.strftime("%H:%M") if isinstance(value, time) else value
+            for key, value in changes.items()
+        }
+        current = _pause_details(entry)
+        if all(
+            {str(day).lower() for day in current["days"]} == {day.lower() for day in value}
+            if key == "days"
+            else current.get(key) == value
+            for key, value in fields.items()
+        ):
+            return
+        await self.api.call(
+            self.api.sdk.schedule.update_schedule(entry, **fields),
+            name=f"{self.url}/schedules",
+        )
+
+    async def async_delete_schedule(self, entry: dict[str, Any]) -> None:
+        """Delete one scheduled pause, as read by async_read_schedules."""
+        await self.api.call(
+            self.api.sdk.schedule.delete_schedule(entry),
+            name=f"{self.url}/schedules",
+        )
+
+    async def async_rename(self, name: str) -> None:
+        """Rename the profile."""
+        await self.api.call(
+            self.api.sdk.profiles.rename_profile(self.network.known_id, self.known_id, name),
+            name=self.known_url,
+        )
+
+    async def async_delete(self) -> None:
+        """Delete the profile; eero unassigns its devices."""
+        await self.api.call(
+            self.api.sdk.profiles.delete_profile(self.network.known_id, self.known_id),
+            name=self.known_url,
+        )
 
     @property
     def paused(self) -> bool | None:

@@ -31,6 +31,7 @@ from custom_components.eero.const import (
 )
 
 from conftest import NETWORK_ID, NETWORK_URL, default_routes, entry_data, network_envelope
+from helpers import ProfileStore
 
 
 def make_entry(hass, **data_overrides) -> MockConfigEntry:
@@ -853,6 +854,7 @@ async def test_select_profile_assignment_moves_a_client(hass, sdk_factory) -> No
         },
         {"url": f"{NETWORK_URL}/profiles/adults", "name": "Adults", "devices": []},
     ]
+    store = ProfileStore(profiles)
     sdk = sdk_factory(
         {
             "networks.get_network": network_envelope(),
@@ -878,28 +880,70 @@ async def test_select_profile_assignment_moves_a_client(hass, sdk_factory) -> No
     assert entity_id is not None
     state = hass.states.get(entity_id)
     assert state.state == "Kids"
-    assert set(state.attributes["options"]) == {"Unassigned", "Kids", "Adults"}
+    # No "no profile" option: eero refuses taking a device out of every profile.
+    assert state.attributes["options"] == ["Kids", "Adults"]
 
     sdk.calls.clear()
-    sdk.set_route("profiles.set_profile_devices", {})
+    sdk.set_route("profiles.get_profiles", store.get)
+    sdk.set_route("profiles.set_profile_devices", store.set)
     await hass.services.async_call(
         "select",
         "select_option",
         {"entity_id": entity_id, "option": "Adults"},
         blocking=True,
     )
-    assert (
-        "profiles",
-        "set_profile_devices",
-        (NETWORK_ID, "kids", []),
-        {},
-    ) in sdk.calls
-    assert (
-        "profiles",
-        "set_profile_devices",
-        (NETWORK_ID, "adults", [device_url]),
-        {},
-    ) in sdk.calls
+    # One write, to the profile it joins; eero takes it out of Kids itself.
+    assert [call for call in sdk.calls if call[1] == "set_profile_devices"] == [
+        ("profiles", "set_profile_devices", (NETWORK_ID, "adults", [device_url]), {})
+    ]
+    assert store.profiles[0]["devices"] == []
+
+
+async def test_select_profile_assignment_with_a_profile_named_unassigned(
+    hass, sdk_factory
+) -> None:
+    """A real profile named "Unassigned" is an ordinary option and is joined."""
+    mac = "aa:bb:cc:dd:ee:ff"
+    device_url = f"{NETWORK_URL}/devices/{mac}"
+    device = {"url": device_url, "mac": mac, "wireless": False, "nickname": "TestClient"}
+    store = ProfileStore(
+        [
+            {"url": f"{NETWORK_URL}/profiles/kids", "name": "Kids", "devices": [{"url": device_url}]},
+            {"url": f"{NETWORK_URL}/profiles/holding", "name": "Unassigned", "devices": []},
+        ]
+    )
+    sdk_factory(
+        {
+            "networks.get_network": network_envelope(),
+            "eeros.get_eeros": [],
+            "devices.get_devices": [device],
+            "profiles.get_profiles": store.get,
+            "profiles.set_profile_devices": store.set,
+            "entitlements.get_features": {"features": []},
+            "updates.get_updates": {},
+            "blacklist.get_blacklist": [],
+            "schedule.get_schedules": [],
+        }
+    )
+    entry = make_entry(hass, **client_and_profile_entry_data())
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    from homeassistant.helpers import entity_registry as er
+
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "select", DOMAIN, f"{NETWORK_ID}-{mac}-profile_assignment"
+    )
+    assert hass.states.get(entity_id).attributes["options"] == ["Kids", "Unassigned"]
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": entity_id, "option": "Unassigned"},
+        blocking=True,
+    )
+    assert store.profiles[1]["devices"] == [{"url": device_url}]
+    assert store.profiles[0]["devices"] == []
 
 
 async def test_select_profile_assignment_not_created_without_a_configured_profile(

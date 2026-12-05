@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from functools import cached_property
 from ipaddress import ip_address
 from typing import TYPE_CHECKING, Any, cast
 
+from eero.exceptions import EeroException
 from eero.api.security import MLO_MODE_DISABLED, MLO_MODE_MULTI, MLO_MODE_SINGLE
 
 from .backup_network import EeroBackupNetwork
@@ -47,6 +49,12 @@ type EeroEntityResource = (
 # writes too until eero-api 8.4.3 / 8.5.0 gave them working setters.)
 
 
+#: How often, and how far apart, a write is read back before it counts as
+#: not applied. eero answers 200 to some writes it drops.
+CONFIRM_READS = 3
+CONFIRM_DELAY = 2.0
+
+
 def _ids_with_descriptions(block: Any) -> dict[str, str]:
     """Map each listed entry's bare trailing ID to its description.
 
@@ -60,6 +68,63 @@ def _ids_with_descriptions(block: Any) -> dict[str, str]:
         if isinstance(url, str) and (bare_id := url.rstrip("/").rsplit("/", 1)[-1]):
             labels[bare_id] = str(entry.get("description") or "")
     return labels
+
+
+#: The fields a reservation and a port forward are written with: an update
+#: sends every one of them, so a PUT that replaces the whole entry keeps the
+#: fields the caller did not change.
+RESERVATION_FIELDS = ("description", "ip", "mac", "public_static_ip")
+FORWARD_FIELDS = ("client_port", "description", "enabled", "gateway_port", "ip", "protocol")
+
+
+def canonical_field(key: str, value: Any) -> Any:
+    """A reservation or forward field in one spelling, for sending and comparing.
+
+    A MAC as lowercase, colon-separated pairs; a protocol in lowercase; an
+    IP address as ipaddress writes it. Anything that does not parse is kept
+    as it is.
+    """
+    if not isinstance(value, str):
+        return value
+    if key == "mac":
+        digits = "".join(ch for ch in value.lower() if ch in "0123456789abcdef")
+        if len(digits) == 12:
+            return ":".join(digits[i : i + 2] for i in range(0, 12, 2))
+        return value
+    if key == "protocol":
+        return value.strip().lower()
+    if key == "ip":
+        try:
+            return str(ip_address(value.strip()))
+        except ValueError:
+            return value
+    return value
+
+
+def _same_fields(entry: dict[str, Any], changes: dict[str, Any]) -> bool:
+    """Whether the entry already holds every change, compared in canonical form."""
+    return all(
+        canonical_field(key, entry.get(key)) == canonical_field(key, value)
+        for key, value in changes.items()
+    )
+
+
+def bare_id(url: Any) -> str | None:
+    """The last path segment of an entry's own URL: the ID eero gives it."""
+    if not isinstance(url, str):
+        return None
+    return url.rstrip("/").rsplit("/", 1)[-1] or None
+
+
+def _entry_details(block: Any, fields: tuple[str, ...]) -> list[dict[str, Any]]:
+    """Each listed entry as its bare ID plus the given fields."""
+    entries = block.get("data") if isinstance(block, dict) else None
+    details: list[dict[str, Any]] = []
+    for entry in entries or []:
+        if not isinstance(entry, dict) or (entry_id := bare_id(entry.get("url"))) is None:
+            continue
+        details.append({"id": entry_id, **{key: entry.get(key) for key in fields}})
+    return details
 
 
 def _same_dns_servers(current: list[str], target: list[str]) -> bool:
@@ -622,6 +687,63 @@ class EeroNetwork(EeroResource):
         )
 
     @property
+    def reservation_details(self) -> list[dict[str, Any]]:
+        """Every DHCP reservation: its ID, IP, MAC, description and public static IP."""
+        return _entry_details(self.data.get("reservations"), RESERVATION_FIELDS)
+
+    async def async_update_reservation(
+        self, reservation_id: str, changes: dict[str, Any]
+    ) -> None:
+        """Change fields of a DHCP reservation, then confirm the change by reading it back.
+
+        Read fresh, merged and sent whole: eero-api passes the body through
+        unchanged and the PUT's merge behaviour is not characterised, so
+        every field is sent, not only the changed ones. Nothing is sent when
+        nothing changes. eero-api marks this write as not live-verified; a
+        change that does not read back raises.
+        """
+        await self._async_update_entry(
+            "reservations", reservation_id, changes, RESERVATION_FIELDS
+        )
+
+    async def _async_update_entry(
+        self,
+        kind: str,
+        entry_id: str,
+        changes: dict[str, Any],
+        fields: tuple[str, ...],
+    ) -> None:
+        """Read-merge-write-confirm one reservation or port forward."""
+        domain = getattr(self.api.sdk, kind)
+        reader = getattr(domain, f"get_{kind}")
+        writer = getattr(domain, f"update_{kind[:-1]}")
+        name = f"{self.url}/{kind}"
+
+        async def read() -> dict[str, Any]:
+            entries = await self.api.call(reader(self.known_id), name=name)
+            for entry in entries if isinstance(entries, list) else []:
+                if isinstance(entry, dict) and bare_id(entry.get("url")) == entry_id:
+                    return entry
+            raise EeroException(f"No {kind[:-1]} with ID {entry_id} on this network")
+
+        changes = {key: canonical_field(key, value) for key, value in changes.items()}
+        current = await read()
+        if _same_fields(current, changes):
+            return
+        body = {key: current[key] for key in fields if current.get(key) is not None}
+        body.update(changes)
+        await self.api.call(writer(current["url"], body), name=f"{name}/{entry_id}")
+        for attempt in range(CONFIRM_READS):
+            if attempt:
+                await asyncio.sleep(CONFIRM_DELAY)
+            stored = await read()
+            if _same_fields(stored, changes):
+                return
+        raise EeroException(
+            f"eero accepted the {kind[:-1]} update but still reports the old values"
+        )
+
+    @property
     def forward_count(self) -> int | None:
         """Number of port forwards, from the daily-tier forwards read."""
         forwards = self.data.get("forwards")
@@ -633,6 +755,15 @@ class EeroNetwork(EeroResource):
     def forward_ids(self) -> dict[str, str]:
         """Port forward ID to description, from the daily-tier forwards read."""
         return _ids_with_descriptions(self.data.get("forwards"))
+
+    @property
+    def forward_details(self) -> list[dict[str, Any]]:
+        """Every port forward: its ID, IP, ports, protocol, description and enabled state."""
+        return _entry_details(self.data.get("forwards"), FORWARD_FIELDS)
+
+    async def async_update_port_forward(self, forward_id: str, changes: dict[str, Any]) -> None:
+        """Change fields of a port forward; see async_update_reservation."""
+        await self._async_update_entry("forwards", forward_id, changes, FORWARD_FIELDS)
 
     async def async_create_port_forward(self, forward_data: dict[str, Any]) -> None:
         """Create a port forward.
@@ -1272,6 +1403,22 @@ class EeroNetwork(EeroResource):
                 eeros.append(EeroDevice(self.api, self, eero))
         return eeros
 
+    async def async_read_profiles(self) -> list[EeroProfile]:
+        """Read every profile of the network now, each with its device list.
+
+        Used to confirm a profile move, and by actions: the fast tier only
+        reads profiles on a network with a profile configured, and a write
+        that replaces a whole device list must start from the current one.
+        """
+        profiles = await self.api.call(
+            self.api.sdk.profiles.get_profiles(self.known_id), name=f"{self.url}/profiles"
+        )
+        return [
+            EeroProfile(self.api, self, profile)
+            for profile in (profiles if isinstance(profiles, list) else [])
+            if isinstance(profile, dict)
+        ]
+
     @cached_property
     def profiles(self) -> list[EeroProfile]:
         """Profiles."""
@@ -1279,6 +1426,13 @@ class EeroNetwork(EeroResource):
             EeroProfile(self.api, self, profile)
             for profile in self.data.get("profiles", {}).get("data", [])
         ]
+
+    async def async_create_profile(self, name: str) -> None:
+        """Create an empty profile."""
+        await self.api.call(
+            self.api.sdk.profiles.create_profile(self.known_id, name),
+            name=f"{self.url}/profiles",
+        )
 
     @cached_property
     def resources(

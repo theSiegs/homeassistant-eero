@@ -82,3 +82,434 @@ set_custom_dns:
     automatic:
       required: False
       example: false
+set_device_nickname:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    nickname:
+      required: True
+      example: Office printer
+      selector:
+        text:
+set_device_type:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    device_type:
+      required: True
+      example: printer
+      selector:
+        select:
+          translation_key: device_type
+          options:
+            - air_conditioner
+            - air_purifier
+            - alarm_system
+            - audio
+            - bed
+            - cable_box
+            - car
+            - coffee_maker
+            - desktop_computer
+            - digital_assistant
+            - door_bell
+            - door_lock
+            - e_reader
+            - exercise_bike
+            - fan
+            - game_console
+            - garage_door
+            - generic
+            - hard_drive
+            - hub
+            - laptop_computer
+            - light
+            - media_streamer
+            - network_equipment
+            - oven
+            - pet_device
+            - phone
+            - plug
+            - printer
+            - refrigerator
+            - remote
+            - scale
+            - security_camera
+            - smoke_detector
+            - sprinkler
+            - tablet
+            - television
+            - thermostat
+            - toaster
+            - vacuum
+            - washer_dryer
+            - watch
+set_device_profile:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids
+      selector:
+        text:
+pause_device:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    paused:
+      required: True
+      example: true
+      selector:
+        boolean:
+block_device:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    device_id:
+      required: False
+      selector:
+        device:
+    entity_id:
+      required: False
+      selector:
+        entity:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    blocked:
+      required: True
+      example: true
+      selector:
+        boolean:
+update_reservation:
+  fields:
+    target_network:
+      required: True
+      example: My Network or 1234567
+      selector:
+        text:
+    reservation:
+      required: True
+      example: the reservation's own ID
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    description:
+      required: False
+      example: Office printer
+      selector:
+        text:
+    public_static_ip:
+      required: False
+      example: false
+      selector:
+        boolean:
+update_port_forward:
+  fields:
+    target_network:
+      required: True
+      example: My Network or 1234567
+      selector:
+        text:
+    forward:
+      required: True
+      example: the forward's own ID
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    client_port:
+      required: False
+      example: 8080
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    gateway_port:
+      required: False
+      example: 8080
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    protocol:
+      required: False
+      example: tcp
+      selector:
+        text:
+    description:
+      required: False
+      example: Home server
+      selector:
+        text:
+    enabled:
+      required: False
+      example: true
+      selector:
+        boolean:
+create_schedule:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    name:
+      required: True
+      example: Homework
+      selector:
+        text:
+    days:
+      required: True
+      example: [monday, tuesday]
+      selector:
+        select:
+          multiple: true
+          translation_key: weekday
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    start:
+      required: True
+      example: "16:00"
+      selector:
+        time:
+    end:
+      required: True
+      example: "18:00"
+      selector:
+        time:
+    enabled:
+      required: False
+      example: true
+      selector:
+        boolean:
+update_schedule:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    schedule:
+      required: True
+      example: Homework or the pause's ID
+      selector:
+        text:
+    name:
+      required: False
+      example: Homework
+      selector:
+        text:
+    days:
+      required: False
+      example: [monday, tuesday]
+      selector:
+        select:
+          multiple: true
+          translation_key: weekday
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    start:
+      required: False
+      example: "16:30"
+      selector:
+        time:
+    end:
+      required: False
+      example: "18:30"
+      selector:
+        time:
+    enabled:
+      required: False
+      example: false
+      selector:
+        boolean:
+delete_schedule:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    schedule:
+      required: True
+      example: Homework or the pause's ID
+      selector:
+        text:
+create_profile:
+  fields:
+    target_network:
+      required: True
+      example: My Network or 1234567
+      selector:
+        text:
+    name:
+      required: True
+      example: Guests
+      selector:
+        text:
+rename_profile:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    name:
+      required: True
+      example: Teens
+      selector:
+        text:
+delete_profile:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:

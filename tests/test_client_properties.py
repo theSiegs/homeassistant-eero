@@ -199,7 +199,8 @@ def test_name_mac() -> None:
     assert client.name_mac == "Phone (aa)"
 
 
-def test_profile_assignment_options_includes_unassigned_sentinel() -> None:
+def test_profile_assignment_options_are_the_profile_names() -> None:
+    """No "no profile" option: eero refuses taking a device out of every profile."""
     hub = build_hub()
     client = make_client(
         hub,
@@ -212,17 +213,77 @@ def test_profile_assignment_options_includes_unassigned_sentinel() -> None:
             }
         },
     )
-    assert client.profile_assignment_options == [
-        eero_api.client.UNASSIGNED_PROFILE,
-        "Kids",
-        "Adults",
+    assert client.profile_assignment_options == ["Kids", "Adults"]
+
+
+def test_profile_assignment_options_list_a_profile_named_unassigned() -> None:
+    hub = build_hub()
+    client = make_client(
+        hub,
+        network_overrides={
+            "profiles": {
+                "data": [
+                    {"url": f"{NETWORK_URL}/profiles/p1", "name": "Kids"},
+                    {"url": f"{NETWORK_URL}/profiles/p2", "name": "Unassigned"},
+                ]
+            }
+        },
+    )
+    assert client.profile_assignment_options == ["Kids", "Unassigned"]
+
+
+def test_profile_device_urls_sends_each_device_once() -> None:
+    urls = [
+        f"{NETWORK_URL}/devices/a1",
+        f"{NETWORK_URL}/devices/b2",
+        f"{NETWORK_URL}/devices/a1/",
+        "/2.3/networks/1/devices/b2",
     ]
+    assert eero_api.client.profile_device_urls(urls) == urls[:2]
 
 
 def test_profile_assignment_options_empty_when_profiles_not_fetched() -> None:
     hub = build_hub()
     client = make_client(hub)
     assert client.profile_assignment_options == []
+
+
+def test_device_type_options_are_the_known_types_sorted() -> None:
+    hub = build_hub()
+    client = make_client(hub, device_type="printer")
+    options = client.device_type_options
+    assert options == sorted(options)
+    assert "printer" in options
+    assert set(options) == set(eero_api.const.DEVICE_TYPES)
+    assert None not in options
+
+
+def test_device_type_options_keep_an_unknown_current_type() -> None:
+    """A type eero reports that the map does not know stays selectable."""
+    hub = build_hub()
+    client = make_client(hub, device_type="robot_lawnmower")
+    assert client.device_type_options[-1] == "robot_lawnmower"
+    assert client.device_type_options[:-1] == list(eero_api.const.DEVICE_TYPES)
+
+
+def test_device_type_options_without_a_type() -> None:
+    hub = build_hub()
+    client = make_client(hub)
+    assert client.device_type_options == list(eero_api.const.DEVICE_TYPES)
+
+
+async def test_async_set_nickname_and_device_type_call_the_sdk() -> None:
+    sdk = FakeSDK(
+        {"devices.set_device_nickname": {}, "devices.set_device_type": {}}
+    )
+    hub = build_hub(sdk=sdk)
+    client = make_client(hub)
+    await client.async_set_nickname("Office printer")
+    await client.async_set_device_type("printer")
+    assert sdk.calls == [
+        ("devices", "set_device_nickname", (NETWORK_ID, "aa", "Office printer"), {}),
+        ("devices", "set_device_type", (NETWORK_ID, "aa", "printer"), {}),
+    ]
 
 
 def test_secondary_wan_allow_access_defaults_true_when_unset() -> None:
@@ -325,7 +386,7 @@ def test_profile_assignment_none_when_profiles_never_fetched() -> None:
     assert client.profile_assignment is None
 
 
-def test_profile_assignment_unassigned_when_not_in_any_profile() -> None:
+def test_profile_assignment_none_when_not_in_any_profile() -> None:
     hub = build_hub()
     client = make_client(
         hub,
@@ -333,7 +394,7 @@ def test_profile_assignment_unassigned_when_not_in_any_profile() -> None:
             "profiles": {"data": [{"url": f"{NETWORK_URL}/profiles/p1", "name": "Kids"}]}
         },
     )
-    assert client.profile_assignment == eero_api.client.UNASSIGNED_PROFILE
+    assert client.profile_assignment is None
 
 
 def test_profile_assignment_resolves_assigned_profile_name() -> None:
@@ -394,3 +455,28 @@ def test_usage_down_and_up_default_to_zero() -> None:
     with_usage = make_client(hub, usage={"down_mbps": 12.5, "up_mbps": 3.5})
     assert with_usage.usage_down == 12.5
     assert with_usage.usage_up == 3.5
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "expected"),
+    [
+        ("mac", "AA-BB-CC-DD-EE-FF", "aa:bb:cc:dd:ee:ff"),
+        ("mac", "aabb.ccdd.eeff", "aa:bb:cc:dd:ee:ff"),
+        ("mac", "not a mac", "not a mac"),
+        ("protocol", " TCP ", "tcp"),
+        ("ip", " 192.0.2.10 ", "192.0.2.10"),
+        ("ip", "2001:DB8:0:0:0:0:0:1", "2001:db8::1"),
+        ("ip", "printer.local", "printer.local"),
+        ("description", "Office Printer", "Office Printer"),
+        ("client_port", 8080, 8080),
+    ],
+)
+def test_canonical_field(key, value, expected) -> None:
+    assert eero_api.network.canonical_field(key, value) == expected
+
+
+async def test_async_read_blocked_reads_the_block_list_now() -> None:
+    sdk = FakeSDK({"blacklist.get_blacklist": [{"mac": "AA:BB:CC:DD:EE:FF"}]})
+    hub = build_hub(sdk=sdk)
+    assert await make_client(hub, mac="aa:bb:cc:dd:ee:ff").async_read_blocked() is True
+    assert await make_client(hub, mac="aa:bb:cc:dd:ee:00").async_read_blocked() is False

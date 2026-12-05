@@ -178,6 +178,12 @@ WRITES = [
      ("POST", f"{NETWORK_URL}/dns_policies/profiles/P1", {"json": {"block_gaming_content": True}})),
     ("profile.paused", "profile", "async_set_paused", (True,),
      ("PUT", f"{NETWORK_URL}/profiles/P1", {"json": {"paused": True}})),
+    ("profile.rename", "profile", "async_rename", ("Teens",),
+     ("PUT", f"{NETWORK_URL}/profiles/P1", {"json": {"name": "Teens"}})),
+    ("profile.delete", "profile", "async_delete", (),
+     ("DELETE", f"{NETWORK_URL}/profiles/P1", {})),
+    ("network.create_profile", "network", "async_create_profile", ("Guests",),
+     ("POST", f"{NETWORK_URL}/profiles", {"json": {"name": "Guests"}})),
     ("profile.blocked_apps", "profile", "async_set_blocked_applications", (["netflix"],),
      ("PUT", f"{NETWORK_URL}/dns_policies/profiles/P1/applications/blocked",
       {"json": {"applications": ["netflix"]}})),
@@ -187,6 +193,11 @@ WRITES = [
     ("client.internet_backup", "client", "async_set_secondary_wan_allow_access", (False,),
      ("PUT", f"/2.3/networks/{NETWORK_ID}/devices/{MAC}",
       {"json": {"secondary_wan_deny_access": True}})),
+    ("client.nickname", "client", "async_set_nickname", ("Office printer",),
+     ("PUT", f"/2.3/networks/{NETWORK_ID}/devices/{MAC}", {"json": {"nickname": "Office printer"}})),
+    # The device type is live-verified on the default 2.2 endpoint.
+    ("client.device_type", "client", "async_set_device_type", ("printer",),
+     ("PUT", f"{NETWORK_URL}/devices/{MAC}", {"json": {"device_type": "printer"}})),
     ("client.block", "client", "async_set_blocked", (True,),
      ("POST", f"{NETWORK_URL}/blacklist", {"data": {"mac": MAC}})),
     ("client.unblock", "client", "async_set_blocked", (False,),
@@ -219,6 +230,43 @@ async def test_write_sends_exactly_this_request(wire, model, method, args, expec
     await getattr(models[model], method)(*args)
 
     assert session.requests == [expected]
+
+
+async def test_moving_a_client_writes_only_the_profile_it_joins(wire) -> None:
+    """The exact request for a move: one PUT of the gaining profile, then a read-back.
+
+    The body lists the profile's devices as eero gave them, then the client,
+    each as {"url": ...}. The losing profile is not written: eero refused
+    that first write with error.form.errors, and drops the device itself.
+    """
+    session, hub, models = wire
+    network, client = models["network"], models["client"]
+    other = f"{NETWORK_URL}/devices/112233445566"
+    third = f"{NETWORK_URL}/devices/665544332211"
+    old = eero_api.profile.EeroProfile(
+        hub, network,
+        {"url": f"{NETWORK_URL}/profiles/P0", "name": "Holding",
+         "devices": [{"url": client.url}, {"url": third}]},
+    )
+    target = eero_api.profile.EeroProfile(
+        hub, network, {"url": f"{NETWORK_URL}/profiles/P2", "name": "Office", "devices": [{"url": other}]}
+    )
+    # What eero answers (to the PUT, and to the read-back): the client moved.
+    session.data = [
+        {**old.data, "devices": [{"url": third}]},
+        {**target.data, "devices": [{"url": other}, {"url": client.url}]},
+    ]
+
+    await client.async_move_to_profile([old, target], target)
+
+    assert session.requests[0] == (
+        "PUT",
+        f"{NETWORK_URL}/profiles/P2",
+        {"json": {"devices": [{"url": other}, {"url": client.url}]}},
+    )
+    assert [request[:2] for request in session.requests[1:]] == [
+        ("GET", f"{NETWORK_URL}/profiles")
+    ]
 
 
 async def test_custom_dns_sends_both_families_in_one_write(wire) -> None:

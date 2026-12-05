@@ -52,6 +52,11 @@ SELECT_DESCRIPTIONS: list[EeroSelectEntityDescription] = [
         request_refresh=False,
     ),
     EeroSelectEntityDescription(
+        key="device_type",
+        translation_key="device_type",
+        options_attr="device_type_options",
+    ),
+    EeroSelectEntityDescription(
         key="preferred_update_hour",
         translation_key="preferred_update_hour",
         options_attr="preferred_update_hour_options",

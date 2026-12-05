@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from helpers import FakeSDK, build_hub, eero_api, fixture
+from helpers import FakeSDK, ProfileStore, build_hub, eero_api, fixture
 
 NETWORK_ID = "1234567"
 
@@ -160,7 +160,7 @@ async def test_schedules_fetched_only_when_profiles_configured_and_parsed_by_nam
 
 
 async def test_client_profile_assignment_reads_and_moves_between_profiles() -> None:
-    """profile_assignment is read from the fast-tier profiles; moving rewrites both lists."""
+    """profile_assignment is read from the fast-tier profiles; moving writes the new one."""
     mac = "aa:bb:cc:dd:ee:ff"
     other_mac = "11:22:33:44:55:66"
     network = dict(fixture("network"))
@@ -176,13 +176,14 @@ async def test_client_profile_assignment_reads_and_moves_between_profiles() -> N
             "devices": [],
         },
     ]
+    store = ProfileStore(profiles)
     sdk = FakeSDK(
         {
             "networks.get_network": network,
             "devices.get_devices": fixture("devices"),
             "eeros.get_eeros": [],
-            "profiles.get_profiles": profiles,
-            "profiles.set_profile_devices": {},
+            "profiles.get_profiles": store.get,
+            "profiles.set_profile_devices": store.set,
         }
     )
     hub = build_hub(sdk=sdk)
@@ -194,26 +195,18 @@ async def test_client_profile_assignment_reads_and_moves_between_profiles() -> N
     clients = {client.mac: client for client in net.clients}
 
     assert clients[mac].profile_assignment == "Kids"
-    assert clients[other_mac].profile_assignment == "Unassigned"
-    assert sorted(clients[mac].profile_assignment_options) == [
-        "Adults",
-        "Kids",
-        "Unassigned",
-    ]
+    assert clients[other_mac].profile_assignment is None
+    assert sorted(clients[mac].profile_assignment_options) == ["Adults", "Kids"]
 
+    sdk.calls.clear()
     await clients[mac].async_set_profile_assignment("Adults")
-    assert (
-        "profiles",
-        "set_profile_devices",
-        (NETWORK_ID, "kids", []),
-        {},
-    ) in sdk.calls
-    assert (
+    assert [call for call in sdk.calls if call[1] == "set_profile_devices"] == [(
         "profiles",
         "set_profile_devices",
         (NETWORK_ID, "adults", [f"/2.2/networks/{NETWORK_ID}/devices/{mac}"]),
         {},
-    ) in sdk.calls
+    )]
+    assert store.profiles[0]["devices"] == []
 
 
 async def test_client_profile_assignment_is_none_when_no_profiles_configured() -> None:

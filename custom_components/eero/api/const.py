@@ -132,6 +132,13 @@ DEVICE_CATEGORY_TYPE_MAP: dict[str | None, str] = {
     DEVICE_TYPE_GENERIC: DEVICE_CATEGORY_OTHER,
 }
 
+#: The device types a client can be set to, in the order a select offers
+#: them: every type the category map knows. eero-api forwards the value
+#: unchanged, so the services accept only these rather than any string.
+DEVICE_TYPES: tuple[str, ...] = tuple(
+    sorted(device_type for device_type in DEVICE_CATEGORY_TYPE_MAP if device_type)
+)
+
 INSIGHT_TYPE_ADBLOCK = "adblock"
 INSIGHT_TYPE_BLOCKED = "blocked"
 INSIGHT_TYPE_INSPECTED = "inspected"

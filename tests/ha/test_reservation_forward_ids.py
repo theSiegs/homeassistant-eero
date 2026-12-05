@@ -2,7 +2,8 @@
 
 The delete actions need eero's own ID for the entry. It is listed, with
 the entry's description, in an attribute of the Reservations and Port
-forwards sensors; IPs, MACs and the network ID are not.
+forwards sensors; IPs, MACs and the network ID are not. A second attribute
+lists each entry in full (IP, MAC, ports), still without the network ID.
 """
 
 from __future__ import annotations
@@ -104,9 +105,14 @@ async def test_ids_on_sensors_round_trip_through_the_delete_actions(
     assert forwards.state == "1"
     assert reservations.attributes["reservations"] == {"8800551": "Office printer"}
     assert forwards.attributes["forwards"] == {"9900661": "Home server"}
-    for state in (reservations, forwards):
+    # The ID attributes carry no IP, MAC or network ID. The full lists carry
+    # the IP and MAC, by design, but never the entry URL with the network ID.
+    for state, key in ((reservations, "reservations"), (forwards, "forwards")):
         for private_value in (IP, MAC, NETWORK_ID):
-            assert private_value not in str(state.attributes)
+            assert private_value not in str(state.attributes[key])
+        assert NETWORK_ID not in str(state.attributes)
+    assert reservations.attributes["reservation_list"][0]["ip"] == IP
+    assert forwards.attributes["forward_list"][0]["gateway_port"] == 8080
 
     (reservation,) = reservations.attributes["reservations"]
     (forward,) = forwards.attributes["forwards"]
