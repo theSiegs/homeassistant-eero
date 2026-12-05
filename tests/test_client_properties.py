@@ -219,6 +219,33 @@ def test_profile_assignment_options_includes_unassigned_sentinel() -> None:
     ]
 
 
+def test_profile_assignment_options_list_a_real_unassigned_profile_once() -> None:
+    """A profile named like the sentinel takes the option over."""
+    hub = build_hub()
+    client = make_client(
+        hub,
+        network_overrides={
+            "profiles": {
+                "data": [
+                    {"url": f"{NETWORK_URL}/profiles/p1", "name": "Kids"},
+                    {"url": f"{NETWORK_URL}/profiles/p2", "name": "Unassigned"},
+                ]
+            }
+        },
+    )
+    assert client.profile_assignment_options == ["Kids", "Unassigned"]
+
+
+def test_profile_device_urls_sends_each_device_once() -> None:
+    urls = [
+        f"{NETWORK_URL}/devices/a1",
+        f"{NETWORK_URL}/devices/b2",
+        f"{NETWORK_URL}/devices/a1/",
+        "/2.3/networks/1/devices/b2",
+    ]
+    assert eero_api.client.profile_device_urls(urls) == urls[:2]
+
+
 def test_profile_assignment_options_empty_when_profiles_not_fetched() -> None:
     hub = build_hub()
     client = make_client(hub)

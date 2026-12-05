@@ -33,6 +33,7 @@ from custom_components.eero.const import CONF_MISCELLANEOUS, CONF_NETWORKS
 from eero.exceptions import EeroAPIException
 
 from conftest import NETWORK_ID, NETWORK_URL, entry_data, network_envelope
+from helpers import ProfileStore
 
 WIRED_MAC = "aa:bb:cc:dd:ee:01"
 WIRED_URL = f"{NETWORK_URL}/devices/aabbccddee01"
@@ -102,7 +103,15 @@ def no_confirm_delay(monkeypatch) -> None:
 
 
 @pytest.fixture
-async def sdk(hass, sdk_factory):
+def store() -> ProfileStore:
+    """eero's profiles: writes change what the next read returns."""
+    return ProfileStore(
+        profiles(kids_devices=[{"url": WIRED_URL, "mac": WIRED_MAC}], adults_devices=[])
+    )
+
+
+@pytest.fixture
+async def sdk(hass, sdk_factory, store):
     sdk = sdk_factory(
         {
             "networks.get_network": network_envelope(
@@ -112,9 +121,8 @@ async def sdk(hass, sdk_factory):
                 }
             ),
             "devices.get_devices": [WIRED, WIRELESS],
-            "profiles.get_profiles": profiles(
-                kids_devices=[{"url": WIRED_URL, "mac": WIRED_MAC}], adults_devices=[]
-            ),
+            "profiles.get_profiles": store.get,
+            "profiles.set_profile_devices": store.set,
             "schedule.get_schedules": [HOMEWORK],
             "blacklist.get_blacklist": [],
             "reservations.get_reservations": [RESERVATION],
@@ -126,7 +134,6 @@ async def sdk(hass, sdk_factory):
             **{
                 write: {}
                 for write in (
-                    "profiles.set_profile_devices",
                     "profiles.create_profile",
                     "profiles.rename_profile",
                     "profiles.delete_profile",
@@ -203,12 +210,86 @@ async def call(hass, service: str, **fields) -> None:
 # --- set_device_profile ---------------------------------------------------
 
 
-async def test_move_a_device_from_one_profile_to_another(hass, sdk) -> None:
+async def test_move_a_device_from_one_profile_to_another(hass, sdk, store) -> None:
+    """Only the gaining profile is written: eero takes the device out of the old one.
+
+    Writing the losing profile first is what eero refused with
+    error.form.errors. The move is read back afterwards.
+    """
+    await call(hass, "set_device_profile", mac=WIRED_MAC, profile="adults")
+
+    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "222", [WIRED_URL]), {})]
+    reads = [c for c in sdk.calls if c[1] == "get_profiles"]
+    assert len(reads) >= 2  # the action's read and the read-back (then a refresh)
+    assert store.profiles[0]["devices"] == []
+
+
+async def test_a_device_eero_leaves_in_its_old_profile_is_taken_out(hass, sdk, store) -> None:
+    store.moves = False
+
     await call(hass, "set_device_profile", mac=WIRED_MAC, profile="adults")
 
     assert writes(sdk) == [
-        ("set_profile_devices", (NETWORK_ID, "111", []), {}),
         ("set_profile_devices", (NETWORK_ID, "222", [WIRED_URL]), {}),
+        ("set_profile_devices", (NETWORK_ID, "111", []), {}),
+    ]
+
+
+async def test_a_move_eero_does_not_keep_is_an_error(hass, sdk, store) -> None:
+    store.accepts = False
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await call(hass, "set_device_profile", mac=WIRED_MAC, profile="adults")
+
+    assert raised.value.translation_key == "api_error"
+    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "222", [WIRED_URL]), {})]
+    reads = [c for c in sdk.calls if c[1] == "get_profiles"]
+    assert len(reads) >= 1 + eero_network.CONFIRM_READS
+
+
+async def test_a_profile_named_unassigned_is_a_profile(hass, sdk, store) -> None:
+    """A real profile called "Unassigned" is joined, not read as "no profile"."""
+    store.profiles.append(
+        {"url": f"{NETWORK_URL}/profiles/333", "name": "Unassigned", "devices": []}
+    )
+
+    await call(hass, "set_device_profile", mac=WIRED_MAC, profile="unassigned")
+
+    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "333", [WIRED_URL]), {})]
+
+
+async def test_leaving_a_profile_named_unassigned_for_another(hass, sdk, store) -> None:
+    """The live case: from a profile named "Unassigned" to one with other devices."""
+    store.profiles[0]["devices"] = [{"url": WIRELESS_URL, "mac": WIRELESS_MAC}]
+    store.profiles.append(
+        {
+            "url": f"{NETWORK_URL}/profiles/333",
+            "name": "Unassigned",
+            "devices": [
+                {"url": WIRED_URL, "mac": WIRED_MAC},
+                {"url": f"{NETWORK_URL}/devices/aabbccddee03"},
+            ],
+        }
+    )
+
+    await call(hass, "set_device_profile", mac=WIRED_MAC, profile="Kids")
+
+    assert writes(sdk) == [
+        ("set_profile_devices", (NETWORK_ID, "111", [WIRELESS_URL, WIRED_URL]), {})
+    ]
+    assert store.profiles[2]["devices"] == [{"url": f"{NETWORK_URL}/devices/aabbccddee03"}]
+
+
+async def test_each_device_is_sent_once(hass, sdk, store) -> None:
+    store.profiles[1]["devices"] = [
+        {"url": WIRELESS_URL},
+        {"url": WIRELESS_URL.replace("/2.2/", "/2.3/")},
+    ]
+
+    await call(hass, "set_device_profile", mac=WIRED_MAC, profile="Adults")
+
+    assert writes(sdk) == [
+        ("set_profile_devices", (NETWORK_ID, "222", [WIRELESS_URL, WIRED_URL]), {})
     ]
 
 

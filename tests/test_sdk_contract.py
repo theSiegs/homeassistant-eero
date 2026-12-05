@@ -232,6 +232,43 @@ async def test_write_sends_exactly_this_request(wire, model, method, args, expec
     assert session.requests == [expected]
 
 
+async def test_moving_a_client_writes_only_the_profile_it_joins(wire) -> None:
+    """The exact request for a move: one PUT of the gaining profile, then a read-back.
+
+    The body lists the profile's devices as eero gave them, then the client,
+    each as {"url": ...}. The losing profile is not written: eero refused
+    that first write with error.form.errors, and drops the device itself.
+    """
+    session, hub, models = wire
+    network, client = models["network"], models["client"]
+    other = f"{NETWORK_URL}/devices/112233445566"
+    third = f"{NETWORK_URL}/devices/665544332211"
+    old = eero_api.profile.EeroProfile(
+        hub, network,
+        {"url": f"{NETWORK_URL}/profiles/P0", "name": "Holding",
+         "devices": [{"url": client.url}, {"url": third}]},
+    )
+    target = eero_api.profile.EeroProfile(
+        hub, network, {"url": f"{NETWORK_URL}/profiles/P2", "name": "Office", "devices": [{"url": other}]}
+    )
+    # What eero answers (to the PUT, and to the read-back): the client moved.
+    session.data = [
+        {**old.data, "devices": [{"url": third}]},
+        {**target.data, "devices": [{"url": other}, {"url": client.url}]},
+    ]
+
+    await client.async_move_to_profile([old, target], target)
+
+    assert session.requests[0] == (
+        "PUT",
+        f"{NETWORK_URL}/profiles/P2",
+        {"json": {"devices": [{"url": other}, {"url": client.url}]}},
+    )
+    assert [request[:2] for request in session.requests[1:]] == [
+        ("GET", f"{NETWORK_URL}/profiles")
+    ]
+
+
 async def test_custom_dns_sends_both_families_in_one_write(wire) -> None:
     """Two families changing is one settings write: one mesh reboot, not two."""
     session, _hub, models = wire

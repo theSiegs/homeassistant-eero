@@ -34,6 +34,7 @@ from custom_components.eero.const import (
 )
 
 from conftest import NETWORK_ID, NETWORK_URL, entry_data, network_envelope
+from helpers import ProfileStore
 
 #: platform -> description lists the platform builds entities from.
 PLATFORM_DESCRIPTIONS = {
@@ -154,6 +155,18 @@ def full_network() -> dict:
 
 
 def full_routes() -> dict:
+    profiles = ProfileStore(
+        [
+            {
+                "url": PROFILE_URL,
+                "name": "Kids",
+                "paused": False,
+                "devices": [{"url": CLIENT_WIRED, "mac": "aa", "connected": True}],
+                "premium_dns": {"blocked_applications": ["netflix"]},
+                "unified_content_filters": {"dns_policies": {"block_gaming_content": False}},
+            }
+        ]
+    )
     schedule = [
         {
             "name": "Bedtime",
@@ -211,16 +224,9 @@ def full_routes() -> dict:
                 "usage": {"down_mbps": 1, "up_mbps": 2},
             },
         ],
-        "profiles.get_profiles": [
-            {
-                "url": PROFILE_URL,
-                "name": "Kids",
-                "paused": False,
-                "devices": [{"url": CLIENT_WIRED, "mac": "aa", "connected": True}],
-                "premium_dns": {"blocked_applications": ["netflix"]},
-                "unified_content_filters": {"dns_policies": {"block_gaming_content": False}},
-            }
-        ],
+        # Stateful, so a profile move reads back as eero would answer it.
+        "profiles.get_profiles": profiles.get,
+        "profiles.set_profile_devices": profiles.set,
         "blacklist.get_blacklist": [],
         "schedule.get_schedules": schedule,
         "dns_policies.get_profile_dns_policies": {

@@ -529,7 +529,7 @@ Moves a device into a profile, or out of every profile. The device is named as f
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `profile` | Yes | The profile's name (any case) or ID. `none` or `unassigned` (any case), empty, or `null` takes the device out of every profile; a profile actually named `none` or `unassigned` is given by its ID. |
+| `profile` | Yes | The profile's name (any case) or ID. `none` or `unassigned` (any case), empty, or `null` takes the device out of every profile; a profile actually named `none` or `unassigned` is that profile instead. Moving a device writes only the profile it joins (eero takes it out of the old one) and then reads the profiles back to confirm. |
 | `mac`, `ip`, `device_id`, `entity_id`, `target_network` | No | As for `eero.set_device_nickname`. |
 
 ```yaml

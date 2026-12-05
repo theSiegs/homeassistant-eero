@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
@@ -17,10 +18,25 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-#: The select option meaning "not assigned to any profile". Chosen so it
-#: cannot collide with a real eero profile name in practice; a profile
-#: actually named this would be indistinguishable from unassigned.
+#: The select option meaning "not assigned to any profile". A real profile
+#: with this name takes the option over (see profile_assignment_options).
 UNASSIGNED_PROFILE = "Unassigned"
+
+
+def profile_device_urls(urls: list[str]) -> list[str]:
+    """Device URLs for a profile write: each device once, in the given order.
+
+    Devices are told apart by the last path segment, so one device listed
+    under two spellings of its URL is sent once.
+    """
+    seen: set[str] = set()
+    unique: list[str] = []
+    for url in urls:
+        key = url.rstrip("/").rsplit("/", 1)[-1]
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(url)
+    return unique
 
 
 def _same_client(a: EeroClient, b: EeroClient) -> bool:
@@ -415,78 +431,111 @@ class EeroClient(EeroResource):
 
     @property
     def profile_assignment_options(self) -> list[str]:
-        """Every selectable profile name, plus the unassigned sentinel."""
+        """Every selectable profile name, plus the unassigned sentinel.
+
+        The sentinel is left out when a real profile carries its name: the
+        option then means that profile, and is listed once.
+        """
         if "profiles" not in self.network.data:
             return []
-        return [
-            UNASSIGNED_PROFILE,
-            *[profile.name for profile in self.network.profiles if profile.name],
-        ]
+        names = [profile.name for profile in self.network.profiles if profile.name]
+        return [UNASSIGNED_PROFILE, *names] if UNASSIGNED_PROFILE not in names else names
 
     async def async_set_profile_assignment(self, value: str) -> None:
         """Move this client to a different profile (or unassign it).
 
-        Works on the fast tier's profiles, which carry each one's devices.
+        Works on the fast tier's profiles, which carry each one's devices. A
+        real profile named like the sentinel wins over unassigning.
         """
         target = next(
-            (
-                profile
-                for profile in self.network.profiles
-                if value != UNASSIGNED_PROFILE and profile.name == value
-            ),
+            (profile for profile in self.network.profiles if profile.name == value),
             None,
         )
+        if target is None and value != UNASSIGNED_PROFILE:
+            raise EeroException(f"No profile named {value!r} on this network")
         await self.async_move_to_profile(self.network.profiles, target)
 
     async def async_move_to_profile(
         self, profiles: list[EeroProfile], target: EeroProfile | None
     ) -> None:
-        """Make target this client's only profile, or None to unassign it.
+        """Put this client in target, or with None take it out of its profile.
 
         profiles is every profile of the network, with its current device
-        list. profiles.set_profile_devices replaces a profile's whole device
-        list, so this rewrites the losing and the gaining profile exactly
-        once each, from those lists, and refuses before writing anything
-        when either list is unknown. Nothing is written when the client is
-        already where it should be.
+        list. set_profile_devices replaces a profile's whole device list, so
+        a write starts from that list and is refused when it is unknown.
+
+        Moving writes the gaining profile only, as eero's own clients do: a
+        device has one profile, so eero takes it out of the old one itself.
+        Writing the losing profile first is what eero refused with
+        error.form.errors. The move is read back; if eero left the device in
+        its old profile too, that profile is then written without it.
         """
-        current: EeroProfile | None = None
-        for profile in profiles:
-            if any(_same_client(self, assigned) for assigned in profile.clients):
-                current = profile
         if target is not None:
             # The caller's profile object may be a different view of the same
             # profile: compare by URL, and take the list from profiles.
             target = next(
                 (profile for profile in profiles if profile.url == target.url), target
             )
-        if current is not None and target is not None and current.url == target.url:
+        holding = [profile for profile in profiles if self._in_profile(profile)]
+        if target is None:
+            for profile in holding:
+                await self._async_write_profile(profile, add=False)
             return
-        for pending in (current, target):
-            if pending is not None and not isinstance(pending.data.get("devices"), list):
-                # set_profile_devices replaces the whole list: without the
-                # profile's current list, writing would drop its other clients.
-                raise EeroException(
-                    "The profile's current device list is unknown; not changing it"
-                )
-        if current is not None:
-            urls = [
+        if [profile.url for profile in holding] == [target.url]:
+            return
+        if not any(profile.url == target.url for profile in holding):
+            await self._async_write_profile(target, add=True)
+        fresh = await self._async_confirm_in(target)
+        for profile in fresh:
+            if profile.url != target.url and self._in_profile(profile):
+                await self._async_write_profile(profile, add=False)
+
+    def _in_profile(self, profile: EeroProfile) -> bool:
+        """Whether profile's device list holds this client."""
+        return any(_same_client(self, assigned) for assigned in profile.clients)
+
+    async def _async_write_profile(self, profile: EeroProfile, *, add: bool) -> None:
+        """Write profile's device list with this client added or taken out.
+
+        Every other entry is kept as eero gave it, once per device ID.
+        """
+        if not isinstance(profile.data.get("devices"), list):
+            # Without the profile's current list, writing would drop its
+            # other clients.
+            raise EeroException(
+                "The profile's current device list is unknown; not changing it"
+            )
+        urls = profile_device_urls(
+            [
                 assigned.url
-                for assigned in current.clients
-                if not _same_client(self, assigned) and assigned.url
+                for assigned in profile.clients
+                if assigned.url and not _same_client(self, assigned)
             ]
-            await self.api.call(
-                self.api.sdk.profiles.set_profile_devices(self.network.known_id, current.known_id, urls),
-                name=current.known_url,
-            )
-        if target is not None:
-            urls = [
-                assigned.url for assigned in target.clients if assigned.url
-            ] + ([self.url] if self.url else [])
-            await self.api.call(
-                self.api.sdk.profiles.set_profile_devices(self.network.known_id, target.known_id, urls),
-                name=target.known_url,
-            )
+            + ([self.url] if add and self.url else [])
+        )
+        await self.api.call(
+            self.api.sdk.profiles.set_profile_devices(
+                self.network.known_id, profile.known_id, urls
+            ),
+            name=profile.known_url,
+        )
+
+    async def _async_confirm_in(self, target: EeroProfile) -> list[EeroProfile]:
+        """Read the profiles back until target holds this client; return them."""
+        from . import network as network_module  # noqa: PLC0415 - import cycle
+
+        for attempt in range(network_module.CONFIRM_READS):
+            if attempt:
+                await asyncio.sleep(network_module.CONFIRM_DELAY)
+            fresh = await self.network.async_read_profiles()
+            if any(
+                profile.url == target.url and self._in_profile(profile)
+                for profile in fresh
+            ):
+                return fresh
+        raise EeroException(
+            f"eero accepted the change but the device is not in profile {target.name!r}"
+        )
 
     @property
     def secondary_wan_allow_access(self) -> bool | None:

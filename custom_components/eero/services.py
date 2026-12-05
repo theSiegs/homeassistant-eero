@@ -196,7 +196,7 @@ def _device_schema(fields: dict[Any, Any]) -> Any:
 # None, blank, "none" or "unassigned" (any case): take the device out of
 # every profile; the words let the action form, which needs a value, do it.
 # Required, so that leaving the field out by mistake does not unassign the
-# device. A profile actually named one of the words is given by its ID.
+# device. A profile actually named one of the words is that profile.
 NO_PROFILE = ("", "none", "unassigned")
 
 SET_DEVICE_PROFILE_SCHEMA = _device_schema(
@@ -699,7 +699,17 @@ async def _async_set_device_profile(service: ServiceCall) -> None:
     network = client.network
     profiles = await _async_mapped(hass, entry, network.async_read_profiles())
     reference = service.data[ATTR_PROFILE]
-    if reference is not None and reference.lower() in NO_PROFILE:
+    if (
+        reference is not None
+        and reference.lower() in NO_PROFILE
+        and not (
+            reference
+            and any(
+                reference.lower() in (profile.id, (profile.name or "").strip().lower())
+                for profile in profiles
+            )
+        )
+    ):
         reference = None
     target = (
         _match_one(

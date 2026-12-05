@@ -273,3 +273,41 @@ def build_hub(
         user_token=user_token,
         **kwargs,
     )
+
+
+class ProfileStore:
+    """eero's profiles, for routes: get_profiles reads them, set_profile_devices writes.
+
+    Like eero, a device has one profile: writing a profile's device list
+    takes the devices it gains out of every other profile. moves=False
+    leaves them there, to test the clean-up of a device eero did not move.
+    accepts=False drops every write, to test the read-back.
+    """
+
+    def __init__(
+        self, profiles: list[dict[str, Any]], *, moves: bool = True, accepts: bool = True
+    ) -> None:
+        """Initialize from profile dicts, each with a "url" and a "devices" list."""
+        self.profiles = [dict(profile) for profile in profiles]
+        self.moves = moves
+        self.accepts = accepts
+
+    def get(self, args: tuple, kwargs: dict) -> list[dict[str, Any]]:
+        """Route for profiles.get_profiles."""
+        return [dict(profile) for profile in self.profiles]
+
+    def set(self, args: tuple, kwargs: dict) -> dict[str, Any]:
+        """Route for profiles.set_profile_devices(network, profile, urls)."""
+        _network, profile_id, urls = args
+        if not self.accepts:
+            return {}
+        for profile in self.profiles:
+            if profile["url"].rsplit("/", 1)[-1] == profile_id:
+                profile["devices"] = [{"url": url} for url in urls]
+            elif self.moves:
+                profile["devices"] = [
+                    device
+                    for device in profile.get("devices", [])
+                    if device.get("url") not in urls
+                ]
+        return {}
