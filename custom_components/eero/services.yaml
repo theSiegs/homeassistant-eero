@@ -82,3 +82,160 @@ set_custom_dns:
     automatic:
       required: False
       example: false
+create_schedule:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    name:
+      required: True
+      example: Homework
+      selector:
+        text:
+    days:
+      required: True
+      example: [monday, tuesday]
+      selector:
+        select:
+          multiple: true
+          translation_key: weekday
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    start:
+      required: True
+      example: "16:00"
+      selector:
+        time:
+    end:
+      required: True
+      example: "18:00"
+      selector:
+        time:
+    enabled:
+      required: False
+      example: true
+      selector:
+        boolean:
+update_schedule:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    schedule:
+      required: True
+      example: Homework or the pause's ID
+      selector:
+        text:
+    name:
+      required: False
+      example: Homework
+      selector:
+        text:
+    days:
+      required: False
+      example: [monday, tuesday]
+      selector:
+        select:
+          multiple: true
+          translation_key: weekday
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    start:
+      required: False
+      example: "16:30"
+      selector:
+        time:
+    end:
+      required: False
+      example: "18:30"
+      selector:
+        time:
+    enabled:
+      required: False
+      example: false
+      selector:
+        boolean:
+delete_schedule:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    schedule:
+      required: True
+      example: Homework or the pause's ID
+      selector:
+        text:
+create_profile:
+  fields:
+    target_network:
+      required: True
+      example: My Network or 1234567
+      selector:
+        text:
+    name:
+      required: True
+      example: Guests
+      selector:
+        text:
+rename_profile:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:
+    name:
+      required: True
+      example: Teens
+      selector:
+        text:
+delete_profile:
+  fields:
+    target_network:
+      required: False
+      example: My Network or 1234567
+      selector:
+        text:
+    profile:
+      required: True
+      example: Kids or 1234567
+      selector:
+        text:

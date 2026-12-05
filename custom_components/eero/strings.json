@@ -369,6 +369,142 @@
                     "description": "(Optional) Switch both families back to automatic (ISP-provided) DNS, ignoring ipv4/ipv6. Defaults to false."
                 }
             }
+        },
+        "create_schedule": {
+            "name": "Create scheduled pause",
+            "description": "Add a scheduled pause to a profile. Nothing is sent if an identical pause exists.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Optional) Name(s) or ID(s) of the network(s) to look for the profile on. Defaults to every network."
+                },
+                "profile": {
+                    "name": "Profile",
+                    "description": "(Required) The profile's name or ID."
+                },
+                "name": {
+                    "name": "Name",
+                    "description": "(Required) The pause's name."
+                },
+                "days": {
+                    "name": "Days",
+                    "description": "(Required) The days it applies to."
+                },
+                "start": {
+                    "name": "Start",
+                    "description": "(Required) When the pause starts."
+                },
+                "end": {
+                    "name": "End",
+                    "description": "(Required) When the pause ends."
+                },
+                "enabled": {
+                    "name": "Enabled",
+                    "description": "(Optional) Whether the pause is active. Default: true."
+                }
+            }
+        },
+        "update_schedule": {
+            "name": "Update scheduled pause",
+            "description": "Change a profile's scheduled pause. Fields left out keep their value.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Optional) Name(s) or ID(s) of the network(s) to look for the profile on. Defaults to every network."
+                },
+                "profile": {
+                    "name": "Profile",
+                    "description": "(Required) The profile's name or ID."
+                },
+                "schedule": {
+                    "name": "Scheduled pause",
+                    "description": "(Required) The pause's name or ID, from the profile's Scheduled pauses sensor."
+                },
+                "name": {
+                    "name": "Name",
+                    "description": "(Optional) The new name."
+                },
+                "days": {
+                    "name": "Days",
+                    "description": "(Optional) The new days."
+                },
+                "start": {
+                    "name": "Start",
+                    "description": "(Optional) The new start time."
+                },
+                "end": {
+                    "name": "End",
+                    "description": "(Optional) The new end time."
+                },
+                "enabled": {
+                    "name": "Enabled",
+                    "description": "(Optional) Whether the pause is active."
+                }
+            }
+        },
+        "delete_schedule": {
+            "name": "Delete scheduled pause",
+            "description": "Delete a profile's scheduled pause.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Optional) Name(s) or ID(s) of the network(s) to look for the profile on. Defaults to every network."
+                },
+                "profile": {
+                    "name": "Profile",
+                    "description": "(Required) The profile's name or ID."
+                },
+                "schedule": {
+                    "name": "Scheduled pause",
+                    "description": "(Required) The pause's name or ID, from the profile's Scheduled pauses sensor."
+                }
+            }
+        },
+        "create_profile": {
+            "name": "Create profile",
+            "description": "Create an empty profile. Nothing is sent if the network has a profile of that name. Add it in the integration's options to get its entities.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Required) Name(s) or ID(s) of the network(s) to create the profile on."
+                },
+                "name": {
+                    "name": "Name",
+                    "description": "(Required) The profile's name."
+                }
+            }
+        },
+        "rename_profile": {
+            "name": "Rename profile",
+            "description": "Rename a profile.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Optional) Name(s) or ID(s) of the network(s) to look for the profile on. Defaults to every network."
+                },
+                "profile": {
+                    "name": "Profile",
+                    "description": "(Required) The profile's name or ID."
+                },
+                "name": {
+                    "name": "Name",
+                    "description": "(Required) The new name."
+                }
+            }
+        },
+        "delete_profile": {
+            "name": "Delete profile",
+            "description": "Delete a profile. Its devices are left in no profile.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Optional) Name(s) or ID(s) of the network(s) to look for the profile on. Defaults to every network."
+                },
+                "profile": {
+                    "name": "Profile",
+                    "description": "(Required) The profile's name or ID."
+                }
+            }
         }
     },
     "selector": {
@@ -392,6 +528,17 @@
                 "eeros_data_usage_summary_day": "Eeros Data Usage Summary Day",
                 "app_events": "App Events",
                 "notifications_has_unread": "Unread Notifications"
+            }
+        },
+        "weekday": {
+            "options": {
+                "monday": "Monday",
+                "tuesday": "Tuesday",
+                "wednesday": "Wednesday",
+                "thursday": "Thursday",
+                "friday": "Friday",
+                "saturday": "Saturday",
+                "sunday": "Sunday"
             }
         }
     },
@@ -712,6 +859,14 @@
                         "name": "Devices"
                     }
                 }
+            },
+            "scheduled_pause_count": {
+                "name": "Scheduled pauses",
+                "state_attributes": {
+                    "schedules": {
+                        "name": "Scheduled pauses"
+                    }
+                }
             }
         },
         "switch": {
@@ -878,6 +1033,21 @@
         },
         "timeout": {
             "message": "Timed out talking to the eero API."
+        },
+        "profile_not_found": {
+            "message": "No eero profile matches {profile}."
+        },
+        "profile_ambiguous": {
+            "message": "{count} eero profiles match {profile}; give the profile's ID or a target network."
+        },
+        "schedule_not_found": {
+            "message": "The profile {profile} has no scheduled pause {schedule}."
+        },
+        "schedule_ambiguous": {
+            "message": "{count} scheduled pauses of the profile {profile} match {schedule}; give the pause's ID."
+        },
+        "profile_configured": {
+            "message": "The profile {profile} is configured in the integration's options. Remove it there first, then delete it."
         }
     },
     "issues": {

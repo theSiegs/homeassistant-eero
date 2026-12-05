@@ -382,6 +382,14 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
         extra_attrs={"reservations": attrgetter("reservation_ids")},
     ),
     EeroSensorEntityDescription(
+        key="scheduled_pause_count",
+        translation_key="scheduled_pause_count",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="pauses",
+        tier=TIER_DAILY,
+        extra_attrs={"schedules": attrgetter("scheduled_pauses")},
+    ),
+    EeroSensorEntityDescription(
         key="signal",
         translation_key="signal",
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
@@ -571,6 +579,10 @@ class EeroWanThroughputSensor(CoordinatorEntity[EeroBurstCoordinator], SensorEnt
 
 class EeroSensorEntity(EeroEntity[EeroSensorEntityDescription], SensorEntity):
     """Representation of an Eero sensor entity."""
+
+    # The full pause list changes rarely: kept in the state, not written to
+    # the recorder's history on every change.
+    _unrecorded_attributes = frozenset({"schedules"})
 
     entity_description: EeroSensorEntityDescription
 

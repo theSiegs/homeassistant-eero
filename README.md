@@ -316,6 +316,7 @@ A Beacon has the eero entities above, plus:
 | Paused | switch | Pauses internet access for every device in the profile. | |
 | Bedtime | switch | Turns the profile's bedtime schedules on or off. Turning it on creates a weekday (Monday to Friday) and a weekend (Saturday and Sunday) pause named "Bedtime", 22:00 to 07:00, where none exists; turning it off disables them without deleting them. | Daily tier |
 | Bedtime weekday start / end, Bedtime weekend start / end | time | The bedtime schedule's times. A change re-reads the pause and rewrites all of its fields, so an edit made in the eero app at the same moment can be overwritten. | Daily tier |
+| Scheduled pauses | sensor | How many scheduled pauses the profile has, Bedtime included. Attribute `schedules` lists each (`id`, `name`, `days`, `start`, `end`, `enabled`). Change them with the [scheduled pause actions](#action-eerocreate_schedule). | Daily tier |
 | Block Apps | binary_sensor | Whether any apps are blocked; the list in the `blocked_apps` attribute. Set it with [`eero.set_blocked_apps`](#action-eeroset_blocked_apps). | |
 | Connected Clients | sensor | Devices of the profile that are connected; their names in the `clients` attribute. | |
 | Last Active | sensor | When a device of the profile was last active. | |
@@ -483,6 +484,61 @@ data:
   ipv6:
     - "2606:4700:4700::1111"
 ```
+
+### Action: `eero.create_schedule`
+
+Adds a scheduled pause to a profile: every device in the profile loses internet access on those days between `start` and `end`. Nothing is sent if the profile already has a pause with the same name, days and times. A pause named "Bedtime" on Monday to Friday, or on Saturday and Sunday, is the one the Bedtime entities show and change.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `profile` | Yes | The profile's name or ID. Any profile on the network, configured as entities or not. |
+| `name` | Yes | The pause's name. |
+| `days` | Yes | The days, e.g. `[monday, tuesday]`. |
+| `start`, `end` | Yes | The times, e.g. `"16:00"`. |
+| `enabled` | No | Default: `true`. |
+| `target_network` | No | Network name(s) or ID(s) to look for the profile on. Default: all networks. A network whose profiles cannot be read is skipped; its error is reported only when no profile matches. |
+
+```yaml
+action: eero.create_schedule
+data:
+  profile: Kids
+  name: Homework
+  days: [monday, tuesday, wednesday, thursday]
+  start: "16:00"
+  end: "18:00"
+```
+
+### Action: `eero.update_schedule`
+
+Changes a scheduled pause. eero replaces the whole pause on every change, so eero-api reads it again and sends all of its fields; a field not given keeps its value. That read and write are not one step: a change made in the eero app at the same moment can be overwritten. Nothing is sent when nothing changes.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `profile` | Yes | The profile's name or ID. |
+| `schedule` | Yes | The pause's ID or name, from the profile's **Scheduled pauses** sensor. A name shared by two pauses is refused; use the ID. |
+| `name`, `days`, `start`, `end`, `enabled` | At least one | The new values. |
+| `target_network` | No | As for `eero.create_schedule`. |
+
+### Action: `eero.delete_schedule`
+
+Deletes a scheduled pause. Fields: `profile`, `schedule` and `target_network`, as for `eero.update_schedule`.
+
+### Action: `eero.create_profile`
+
+Creates an empty profile. Nothing is sent if the network already has a profile of that name (in any case). To get the new profile's entities, select it in the integration's options; the actions work on it straight away.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `target_network` | Yes | Network name(s) or ID(s). |
+| `name` | Yes | The profile's name. |
+
+### Action: `eero.rename_profile`
+
+Renames a profile. Fields: `profile` (name or ID), `name` (the new name), and optionally `target_network`. A profile's entities keep their IDs; its device name in Home Assistant follows after a reload.
+
+### Action: `eero.delete_profile`
+
+Deletes a profile. Its devices are left in no profile, and its scheduled pauses go with it. Fields: `profile` and optionally `target_network`. A profile selected in the integration's options is refused: remove it from the options first, so that no entity or poll still points at it.
 
 ## Examples
 
