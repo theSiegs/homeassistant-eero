@@ -408,17 +408,42 @@ class EeroClient(EeroResource):
     async def async_set_profile_assignment(self, value: str) -> None:
         """Move this client to a different profile (or unassign it).
 
-        profiles.set_profile_devices replaces a profile's whole device
-        list, so this reads both the losing and gaining profile's current
-        list and rewrites each exactly once.
+        Works on the fast tier's profiles, which carry each one's devices.
+        """
+        target = next(
+            (
+                profile
+                for profile in self.network.profiles
+                if value != UNASSIGNED_PROFILE and profile.name == value
+            ),
+            None,
+        )
+        await self.async_move_to_profile(self.network.profiles, target)
+
+    async def async_move_to_profile(
+        self, profiles: list[EeroProfile], target: EeroProfile | None
+    ) -> None:
+        """Make target this client's only profile, or None to unassign it.
+
+        profiles is every profile of the network, with its current device
+        list. profiles.set_profile_devices replaces a profile's whole device
+        list, so this rewrites the losing and the gaining profile exactly
+        once each, from those lists, and refuses before writing anything
+        when either list is unknown. Nothing is written when the client is
+        already where it should be.
         """
         current: EeroProfile | None = None
-        target: EeroProfile | None = None
-        for profile in self.network.profiles:
+        for profile in profiles:
             if any(_same_client(self, assigned) for assigned in profile.clients):
                 current = profile
-            if value != UNASSIGNED_PROFILE and profile.name == value:
-                target = profile
+        if target is not None:
+            # The caller's profile object may be a different view of the same
+            # profile: compare by URL, and take the list from profiles.
+            target = next(
+                (profile for profile in profiles if profile.url == target.url), target
+            )
+        if current is not None and target is not None and current.url == target.url:
+            return
         for pending in (current, target):
             if pending is not None and not isinstance(pending.data.get("devices"), list):
                 # set_profile_devices replaces the whole list: without the
@@ -426,7 +451,7 @@ class EeroClient(EeroResource):
                 raise EeroException(
                     "The profile's current device list is unknown; not changing it"
                 )
-        if current is not None and current is not target:
+        if current is not None:
             urls = [
                 assigned.url
                 for assigned in current.clients
@@ -436,7 +461,7 @@ class EeroClient(EeroResource):
                 self.api.sdk.profiles.set_profile_devices(self.network.known_id, current.known_id, urls),
                 name=current.known_url,
             )
-        if target is not None and target is not current:
+        if target is not None:
             urls = [
                 assigned.url for assigned in target.clients if assigned.url
             ] + ([self.url] if self.url else [])

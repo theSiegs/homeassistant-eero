@@ -98,6 +98,9 @@
             },
             "wan_upload": {
                 "default": "mdi:upload-network"
+            },
+            "scheduled_pause_count": {
+                "default": "mdi:calendar-clock"
             }
         },
         "select": {
@@ -161,6 +164,39 @@
         },
         "set_device_type": {
             "service": "mdi:devices"
+        },
+        "set_device_profile": {
+            "service": "mdi:account-switch"
+        },
+        "pause_device": {
+            "service": "mdi:pause-circle"
+        },
+        "block_device": {
+            "service": "mdi:cancel"
+        },
+        "update_reservation": {
+            "service": "mdi:ip-network-outline"
+        },
+        "update_port_forward": {
+            "service": "mdi:router-network"
+        },
+        "create_schedule": {
+            "service": "mdi:calendar-clock"
+        },
+        "update_schedule": {
+            "service": "mdi:calendar-edit"
+        },
+        "delete_schedule": {
+            "service": "mdi:calendar-remove"
+        },
+        "create_profile": {
+            "service": "mdi:account-plus"
+        },
+        "rename_profile": {
+            "service": "mdi:account-edit"
+        },
+        "delete_profile": {
+            "service": "mdi:account-remove"
         }
     }
 }

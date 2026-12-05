@@ -273,8 +273,8 @@ An entity is only created when the network reports the feature it reads, so not 
 | Reboot | button | Reboots every eero on the network. | |
 | Run Speed Test | button | Starts a speed test; the result appears in Download Speed and Upload Speed about a minute later. | |
 | Run Internet Backup Test | button | Checks the internet backup connection. | eero Plus |
-| Reservations | sensor | Number of DHCP reservations. Attribute `reservations` lists each reservation's ID with its description. | Daily tier |
-| Port forwards | sensor | Number of port forwards. Attribute `forwards` lists each forward's ID with its description. | Daily tier |
+| Reservations | sensor | Number of DHCP reservations. Attribute `reservations` lists each reservation's ID with its description; `reservation_list` lists each in full (`id`, `ip`, `mac`, `description`, `public_static_ip`). The full list is not kept in the recorder's history. | Daily tier |
+| Port forwards | sensor | Number of port forwards. Attribute `forwards` lists each forward's ID with its description; `forward_list` lists each in full (`id`, `ip`, `client_port`, `gateway_port`, `protocol`, `description`, `enabled`). The full list is not kept in the recorder's history. | Daily tier |
 | Ad Blocking Status | sensor | Whether ad blocking is off, on for the network, or on per profile. | Plus |
 | Data Usage Day / Week / Month | sensor | Download plus upload bytes; download and upload as attributes. | Activity (day and month need Plus) |
 | Unprofiled data usage | sensor | Today's data usage of devices without a profile. | Activity |
@@ -316,6 +316,7 @@ A Beacon has the eero entities above, plus:
 | Paused | switch | Pauses internet access for every device in the profile. | |
 | Bedtime | switch | Turns the profile's bedtime schedules on or off. Turning it on creates a weekday (Monday to Friday) and a weekend (Saturday and Sunday) pause named "Bedtime", 22:00 to 07:00, where none exists; turning it off disables them without deleting them. | Daily tier |
 | Bedtime weekday start / end, Bedtime weekend start / end | time | The bedtime schedule's times. A change re-reads the pause and rewrites all of its fields, so an edit made in the eero app at the same moment can be overwritten. | Daily tier |
+| Scheduled pauses | sensor | How many scheduled pauses the profile has, Bedtime included. Attribute `schedules` lists each (`id`, `name`, `days`, `start`, `end`, `enabled`). Change them with the [scheduled pause actions](#action-eerocreate_schedule). | Daily tier |
 | Block Apps | binary_sensor | Whether any apps are blocked; the list in the `blocked_apps` attribute. Set it with [`eero.set_blocked_apps`](#action-eeroset_blocked_apps). | |
 | Connected Clients | sensor | Devices of the profile that are connected; their names in the `clients` attribute. | |
 | Last Active | sensor | When a device of the profile was last active. | |
@@ -521,6 +522,123 @@ data:
   ip: 192.0.2.10
   device_type: printer
 ```
+
+### Action: `eero.set_device_profile`
+
+Moves a device into a profile, or out of every profile. The device is named as for [`eero.set_device_nickname`](#action-eeroset_device_nickname), so it can be any device on the network, tracked or not. The profiles are read again first, from eero: a profile is changed by sending its whole device list, so the action refuses, without writing, when a profile's current list cannot be read. Nothing is sent when the device is already where it should be.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `profile` | Yes | The profile's name (any case) or ID. Empty or `null` takes the device out of every profile. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | No | As for `eero.set_device_nickname`. |
+
+```yaml
+action: eero.set_device_profile
+data:
+  mac: "aa:bb:cc:dd:ee:ff"
+  profile: Kids
+```
+
+### Action: `eero.pause_device`
+
+Pauses or resumes a device's internet access. The device stays connected. Named as for `eero.set_device_nickname`. Nothing is sent when the device is already in that state.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `paused` | Yes | `true` to pause, `false` to resume. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | No | As for `eero.set_device_nickname`. |
+
+### Action: `eero.block_device`
+
+Blocks a device from the network, or unblocks it. Named as for `eero.set_device_nickname`. The block list is read in the daily tier and again after the action; nothing is sent when it already shows the requested state.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `blocked` | Yes | `true` to block, `false` to unblock. |
+| `mac`, `ip`, `device_id`, `entity_id`, `target_network` | No | As for `eero.set_device_nickname`. |
+
+### Action: `eero.update_reservation`
+
+Changes a DHCP reservation. The reservation is read again first, and every field is sent, so a field not given keeps its value. The change is then read back, up to three times; if eero still reports the old values, the action fails. eero-api has not confirmed this write against a live network, so the read-back is what proves it took. Nothing is sent when nothing changes.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `target_network` | Yes | Network name(s) or ID(s). |
+| `reservation` | Yes | The reservation's ID, from the **Reservations** sensor. |
+| `ip`, `mac`, `description`, `public_static_ip` | At least one | The new values. |
+
+```yaml
+action: eero.update_reservation
+data:
+  target_network: Home
+  reservation: "1234567"
+  ip: 192.0.2.11
+```
+
+### Action: `eero.update_port_forward`
+
+Changes a port forward, in the same way as `eero.update_reservation`.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `target_network` | Yes | Network name(s) or ID(s). |
+| `forward` | Yes | The forward's ID, from the **Port forwards** sensor. |
+| `ip`, `client_port`, `gateway_port`, `protocol`, `description`, `enabled` | At least one | The new values. |
+
+### Action: `eero.create_schedule`
+
+Adds a scheduled pause to a profile: every device in the profile loses internet access on those days between `start` and `end`. Nothing is sent if the profile already has a pause with the same name, days and times. A pause named "Bedtime" on Monday to Friday, or on Saturday and Sunday, is the one the Bedtime entities show and change.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `profile` | Yes | The profile's name or ID. Any profile on the network, configured as entities or not. |
+| `name` | Yes | The pause's name. |
+| `days` | Yes | The days, e.g. `[monday, tuesday]`. |
+| `start`, `end` | Yes | The times, e.g. `"16:00"`. |
+| `enabled` | No | Default: `true`. |
+| `target_network` | No | Network name(s) or ID(s) to look for the profile on. Default: all networks. |
+
+```yaml
+action: eero.create_schedule
+data:
+  profile: Kids
+  name: Homework
+  days: [monday, tuesday, wednesday, thursday]
+  start: "16:00"
+  end: "18:00"
+```
+
+### Action: `eero.update_schedule`
+
+Changes a scheduled pause. eero replaces the whole pause on every change, so eero-api reads it again and sends all of its fields; a field not given keeps its value. That read and write are not one step: a change made in the eero app at the same moment can be overwritten. Nothing is sent when nothing changes.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `profile` | Yes | The profile's name or ID. |
+| `schedule` | Yes | The pause's ID or name, from the profile's **Scheduled pauses** sensor. A name shared by two pauses is refused; use the ID. |
+| `name`, `days`, `start`, `end`, `enabled` | At least one | The new values. |
+| `target_network` | No | As for `eero.create_schedule`. |
+
+### Action: `eero.delete_schedule`
+
+Deletes a scheduled pause. Fields: `profile`, `schedule` and `target_network`, as for `eero.update_schedule`.
+
+### Action: `eero.create_profile`
+
+Creates an empty profile. Nothing is sent if the network already has a profile of that name (in any case). To get the new profile's entities, select it in the integration's options; the actions work on it straight away.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `target_network` | Yes | Network name(s) or ID(s). |
+| `name` | Yes | The profile's name. |
+
+### Action: `eero.rename_profile`
+
+Renames a profile. Fields: `profile` (name or ID), `name` (the new name), and optionally `target_network`. A profile's entities keep their IDs; its device name in Home Assistant follows after a reload.
+
+### Action: `eero.delete_profile`
+
+Deletes a profile. Its devices are left in no profile, and its scheduled pauses go with it. Fields: `profile` and optionally `target_network`. Its entities become unavailable; remove the profile from the integration's options as well.
 
 ## Examples
 

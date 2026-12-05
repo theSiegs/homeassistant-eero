@@ -6,7 +6,7 @@ is configured; each handler skips entries that are not loaded.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -31,36 +31,56 @@ from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
 from .api.network import EeroNetwork
+from .api.profile import EeroProfile, pause_id
 from .const import (
     ATTR_AUTOMATIC,
+    ATTR_BLOCKED,
     ATTR_BLOCKED_APPS,
     ATTR_CLIENT_PORT,
+    ATTR_DAYS,
     ATTR_DELETE_FORWARDS,
     ATTR_DESCRIPTION,
     ATTR_DEVICE_TYPE,
     ATTR_ENABLED,
+    ATTR_END,
     ATTR_FORWARD,
     ATTR_GATEWAY_PORT,
     ATTR_IP,
     ATTR_IPV4,
     ATTR_IPV6,
     ATTR_MAC,
+    ATTR_NAME,
     ATTR_NICKNAME,
+    ATTR_PAUSED,
+    ATTR_PROFILE,
     ATTR_PROTOCOL,
     ATTR_PUBLIC_STATIC_IP,
     ATTR_RESERVATION,
+    ATTR_SCHEDULE,
+    ATTR_START,
     ATTR_TARGET_NETWORK,
     ATTR_TARGET_PROFILE,
     CONF_PROFILES,
     DOMAIN,
+    SERVICE_BLOCK_DEVICE,
     SERVICE_CREATE_PORT_FORWARD,
+    SERVICE_CREATE_PROFILE,
     SERVICE_CREATE_RESERVATION,
+    SERVICE_CREATE_SCHEDULE,
     SERVICE_DELETE_PORT_FORWARD,
+    SERVICE_DELETE_PROFILE,
     SERVICE_DELETE_RESERVATION,
+    SERVICE_DELETE_SCHEDULE,
+    SERVICE_PAUSE_DEVICE,
+    SERVICE_RENAME_PROFILE,
     SERVICE_SET_BLOCKED_APPS,
     SERVICE_SET_CUSTOM_DNS,
     SERVICE_SET_DEVICE_NICKNAME,
+    SERVICE_SET_DEVICE_PROFILE,
     SERVICE_SET_DEVICE_TYPE,
+    SERVICE_UPDATE_PORT_FORWARD,
+    SERVICE_UPDATE_RESERVATION,
+    SERVICE_UPDATE_SCHEDULE,
     TIER_DAILY,
     TIER_FAST,
 )
@@ -163,6 +183,106 @@ SET_DEVICE_TYPE_SCHEMA = vol.All(
     ),
     cv.has_at_least_one_key(*_DEVICE_KEYS),
 )
+
+
+def _device_schema(fields: dict[Any, Any]) -> Any:
+    """An action that names one device, plus its own fields."""
+    return vol.All(
+        vol.Schema({**_DEVICE_TARGET, **fields}),
+        cv.has_at_least_one_key(*_DEVICE_KEYS),
+    )
+
+
+# None or blank: take the device out of every profile. Required, so that
+# leaving the field out by mistake does not unassign the device.
+SET_DEVICE_PROFILE_SCHEMA = _device_schema(
+    {vol.Required(ATTR_PROFILE): vol.Any(None, vol.All(cv.string, str.strip))}
+)
+PAUSE_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_PAUSED): cv.boolean})
+BLOCK_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_BLOCKED): cv.boolean})
+
+_NAME = vol.All(cv.string, str.strip, vol.Length(min=1))
+
+UPDATE_RESERVATION_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_TARGET_NETWORK_REQUIRED,
+            vol.Required(ATTR_RESERVATION): cv.string,
+            vol.Optional(ATTR_IP): cv.string,
+            vol.Optional(ATTR_MAC): cv.string,
+            vol.Optional(ATTR_DESCRIPTION): cv.string,
+            vol.Optional(ATTR_PUBLIC_STATIC_IP): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_IP, ATTR_MAC, ATTR_DESCRIPTION, ATTR_PUBLIC_STATIC_IP),
+)
+
+UPDATE_PORT_FORWARD_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_TARGET_NETWORK_REQUIRED,
+            vol.Required(ATTR_FORWARD): cv.string,
+            vol.Optional(ATTR_IP): cv.string,
+            vol.Optional(ATTR_CLIENT_PORT): cv.positive_int,
+            vol.Optional(ATTR_GATEWAY_PORT): cv.positive_int,
+            vol.Optional(ATTR_PROTOCOL): cv.string,
+            vol.Optional(ATTR_DESCRIPTION): cv.string,
+            vol.Optional(ATTR_ENABLED): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(
+        ATTR_IP, ATTR_CLIENT_PORT, ATTR_GATEWAY_PORT, ATTR_PROTOCOL, ATTR_DESCRIPTION, ATTR_ENABLED
+    ),
+)
+
+DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_DAYS = vol.All(
+    cv.ensure_list,
+    vol.Length(min=1),
+    [vol.All(cv.string, str.strip, str.lower, vol.In(DAYS))],
+)
+
+# A profile by name or ID, on any loaded network unless target_network says.
+_PROFILE_TARGET = {
+    vol.Optional(ATTR_TARGET_NETWORK, default=[]): _TARGETS,
+    vol.Required(ATTR_PROFILE): _NAME,
+}
+
+CREATE_SCHEDULE_SCHEMA = vol.Schema(
+    {
+        **_PROFILE_TARGET,
+        vol.Required(ATTR_NAME): _NAME,
+        vol.Required(ATTR_DAYS): _DAYS,
+        vol.Required(ATTR_START): cv.time,
+        vol.Required(ATTR_END): cv.time,
+        vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
+    }
+)
+
+UPDATE_SCHEDULE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_PROFILE_TARGET,
+            vol.Required(ATTR_SCHEDULE): _NAME,
+            vol.Optional(ATTR_NAME): _NAME,
+            vol.Optional(ATTR_DAYS): _DAYS,
+            vol.Optional(ATTR_START): cv.time,
+            vol.Optional(ATTR_END): cv.time,
+            vol.Optional(ATTR_ENABLED): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_NAME, ATTR_DAYS, ATTR_START, ATTR_END, ATTR_ENABLED),
+)
+
+DELETE_SCHEDULE_SCHEMA = vol.Schema(
+    {**_PROFILE_TARGET, vol.Required(ATTR_SCHEDULE): _NAME}
+)
+
+CREATE_PROFILE_SCHEMA = vol.Schema(
+    {**_TARGET_NETWORK_REQUIRED, vol.Required(ATTR_NAME): _NAME}
+)
+RENAME_PROFILE_SCHEMA = vol.Schema({**_PROFILE_TARGET, vol.Required(ATTR_NAME): _NAME})
+DELETE_PROFILE_SCHEMA = vol.Schema(_PROFILE_TARGET)
 
 
 class _ActionFailures:
@@ -460,6 +580,281 @@ async def _async_set_device_type(service: ServiceCall) -> None:
     )
 
 
+def _match_one[T](
+    items: list[T],
+    reference: str,
+    id_of: Callable[[T], str | None],
+    name_of: Callable[[T], str | None],
+    kind: str,
+    placeholders: dict[str, str],
+) -> T:
+    """The one item whose ID is reference, else whose name is (in any case).
+
+    Raises <kind>_not_found or <kind>_ambiguous: two profiles, or two
+    pauses, may share a name, and an action must never guess.
+    """
+    found = [item for item in items if id_of(item) == reference]
+    if not found:
+        wanted = reference.strip().lower()
+        found = [item for item in items if (name_of(item) or "").strip().lower() == wanted]
+    if not found:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key=f"{kind}_not_found",
+            translation_placeholders=placeholders,
+        )
+    if len(found) > 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key=f"{kind}_ambiguous",
+            translation_placeholders={**placeholders, "count": str(len(found))},
+        )
+    return found[0]
+
+
+def _loaded_networks(
+    hass: HomeAssistant, target_network: list[str]
+) -> list[tuple[ConfigEntry, EeroRuntime, EeroNetwork]]:
+    """Every network of a loaded entry that target_network names (all if empty)."""
+    found: list[tuple[ConfigEntry, EeroRuntime, EeroNetwork]] = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is not ConfigEntryState.LOADED:
+            continue
+        runtime: EeroRuntime = entry.runtime_data
+        for network in runtime.account.networks:
+            if target_network and not (
+                network.id in target_network or network.name in target_network
+            ):
+                continue
+            found.append((entry, runtime, network))
+    return found
+
+
+async def _async_mapped[T](hass: HomeAssistant, entry: ConfigEntry, request: Awaitable[T]) -> T:
+    """Await a read or write, as an action error on failure."""
+    failures = _ActionFailures(hass)
+    result: list[T] = []
+
+    async def keep() -> None:
+        result.append(await request)
+
+    await failures.run(entry, keep())
+    failures.raise_if_any()
+    return result[0]
+
+
+async def _async_find_profile(
+    hass: HomeAssistant, data: dict[str, Any]
+) -> tuple[ConfigEntry, EeroRuntime, EeroProfile]:
+    """Read the profiles of every targeted network now; return the one named.
+
+    Every profile is searched, not only those configured as entities.
+    """
+    reference = data[ATTR_PROFILE]
+    candidates: list[tuple[ConfigEntry, EeroRuntime, EeroProfile]] = []
+    for entry, runtime, network in _loaded_networks(hass, data[ATTR_TARGET_NETWORK]):
+        for profile in await _async_mapped(hass, entry, network.async_read_profiles()):
+            candidates.append((entry, runtime, profile))
+    return _match_one(
+        candidates,
+        reference,
+        lambda item: item[2].id,
+        lambda item: item[2].name,
+        "profile",
+        {"profile": reference},
+    )
+
+
+async def _async_refresh(runtime: EeroRuntime, *tiers: str) -> None:
+    await runtime.async_refresh_tiers(tiers)
+
+
+async def _async_set_device_profile(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, client = _find_client(hass, dict(service.data))
+    network = client.network
+    profiles = await _async_mapped(hass, entry, network.async_read_profiles())
+    reference = service.data[ATTR_PROFILE]
+    target = (
+        _match_one(
+            profiles,
+            reference,
+            lambda profile: profile.id,
+            lambda profile: profile.name,
+            "profile",
+            {"profile": reference},
+        )
+        if reference
+        else None
+    )
+    failures = _ActionFailures(hass)
+    await failures.run(entry, client.async_move_to_profile(profiles, target))
+    await _async_refresh(runtime, TIER_FAST)
+    failures.raise_if_any()
+
+
+async def _async_pause_device(service: ServiceCall) -> None:
+    await _async_client_action(
+        service.hass, dict(service.data), ATTR_PAUSED, "async_set_paused"
+    )
+
+
+async def _async_block_device(service: ServiceCall) -> None:
+    """Block or unblock; the block list is read by the daily tier."""
+    hass = service.hass
+    data = dict(service.data)
+    entry, runtime, client = _find_client(hass, data)
+    if client.blocked == data[ATTR_BLOCKED]:
+        return
+    failures = _ActionFailures(hass)
+    await failures.run(entry, client.async_set_blocked(data[ATTR_BLOCKED]))
+    await _async_refresh(runtime, TIER_DAILY)
+    failures.raise_if_any()
+
+
+_RESERVATION_CHANGES = (ATTR_IP, ATTR_MAC, ATTR_DESCRIPTION, ATTR_PUBLIC_STATIC_IP)
+_FORWARD_CHANGES = (
+    ATTR_IP,
+    ATTR_CLIENT_PORT,
+    ATTR_GATEWAY_PORT,
+    ATTR_PROTOCOL,
+    ATTR_DESCRIPTION,
+    ATTR_ENABLED,
+)
+
+
+async def _async_update_reservation(service: ServiceCall) -> None:
+    changes = {key: service.data[key] for key in _RESERVATION_CHANGES if key in service.data}
+    await _async_network_action(
+        service.hass,
+        service.data[ATTR_TARGET_NETWORK],
+        lambda network: network.async_update_reservation(
+            service.data[ATTR_RESERVATION], changes
+        ),
+    )
+
+
+async def _async_update_port_forward(service: ServiceCall) -> None:
+    changes = {key: service.data[key] for key in _FORWARD_CHANGES if key in service.data}
+    await _async_network_action(
+        service.hass,
+        service.data[ATTR_TARGET_NETWORK],
+        lambda network: network.async_update_port_forward(service.data[ATTR_FORWARD], changes),
+    )
+
+
+async def _async_find_schedule(
+    hass: HomeAssistant, entry: ConfigEntry, profile: EeroProfile, reference: str
+) -> dict[str, Any]:
+    """Read the profile's pauses now; return the one with this ID or name."""
+    return _match_one(
+        await _async_mapped(hass, entry, profile.async_read_schedules()),
+        reference,
+        pause_id,
+        lambda pause: pause.get("name"),
+        "schedule",
+        {"schedule": reference, "profile": profile.name or str(profile.id)},
+    )
+
+
+async def _async_create_schedule(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    failures = _ActionFailures(hass)
+    await failures.run(
+        entry,
+        profile.async_create_schedule(
+            service.data[ATTR_NAME],
+            [day.capitalize() for day in service.data[ATTR_DAYS]],
+            service.data[ATTR_START],
+            service.data[ATTR_END],
+            service.data[ATTR_ENABLED],
+        ),
+    )
+    await _async_refresh(runtime, TIER_DAILY)
+    failures.raise_if_any()
+
+
+async def _async_update_schedule(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    pause = await _async_find_schedule(hass, entry, profile, service.data[ATTR_SCHEDULE])
+    changes: dict[str, Any] = {
+        key: service.data[key]
+        for key in (ATTR_NAME, ATTR_START, ATTR_END, ATTR_ENABLED)
+        if key in service.data
+    }
+    if ATTR_DAYS in service.data:
+        changes[ATTR_DAYS] = [day.capitalize() for day in service.data[ATTR_DAYS]]
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_update_schedule(pause, changes))
+    await _async_refresh(runtime, TIER_DAILY)
+    failures.raise_if_any()
+
+
+async def _async_delete_schedule(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    pause = await _async_find_schedule(hass, entry, profile, service.data[ATTR_SCHEDULE])
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_delete_schedule(pause))
+    await _async_refresh(runtime, TIER_DAILY)
+    failures.raise_if_any()
+
+
+async def _async_create_profile(service: ServiceCall) -> None:
+    """Create a profile on each targeted network that has none of that name."""
+    hass = service.hass
+    name = service.data[ATTR_NAME]
+    failures = _ActionFailures(hass)
+    for entry, runtime, network in _loaded_networks(hass, service.data[ATTR_TARGET_NETWORK]):
+
+        async def create(network: EeroNetwork = network) -> None:
+            profiles = await network.async_read_profiles()
+            if any((profile.name or "").strip().lower() == name.lower() for profile in profiles):
+                return
+            await network.async_create_profile(name)
+
+        await failures.run(entry, create())
+        await _async_refresh(runtime, TIER_FAST)
+    failures.raise_if_any()
+
+
+async def _async_rename_profile(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    if profile.name == service.data[ATTR_NAME]:
+        return
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_rename(service.data[ATTR_NAME]))
+    await _async_refresh(runtime, TIER_FAST)
+    failures.raise_if_any()
+
+
+async def _async_delete_profile(service: ServiceCall) -> None:
+    hass = service.hass
+    entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    failures = _ActionFailures(hass)
+    await failures.run(entry, profile.async_delete())
+    await _async_refresh(runtime, TIER_FAST)
+    failures.raise_if_any()
+
+
+_ACTIONS: tuple[tuple[str, Callable[[ServiceCall], Coroutine[Any, Any, None]], Any], ...] = (
+    (SERVICE_SET_DEVICE_PROFILE, _async_set_device_profile, SET_DEVICE_PROFILE_SCHEMA),
+    (SERVICE_PAUSE_DEVICE, _async_pause_device, PAUSE_DEVICE_SCHEMA),
+    (SERVICE_BLOCK_DEVICE, _async_block_device, BLOCK_DEVICE_SCHEMA),
+    (SERVICE_UPDATE_RESERVATION, _async_update_reservation, UPDATE_RESERVATION_SCHEMA),
+    (SERVICE_UPDATE_PORT_FORWARD, _async_update_port_forward, UPDATE_PORT_FORWARD_SCHEMA),
+    (SERVICE_CREATE_SCHEDULE, _async_create_schedule, CREATE_SCHEDULE_SCHEMA),
+    (SERVICE_UPDATE_SCHEDULE, _async_update_schedule, UPDATE_SCHEDULE_SCHEMA),
+    (SERVICE_DELETE_SCHEDULE, _async_delete_schedule, DELETE_SCHEDULE_SCHEMA),
+    (SERVICE_CREATE_PROFILE, _async_create_profile, CREATE_PROFILE_SCHEMA),
+    (SERVICE_RENAME_PROFILE, _async_rename_profile, RENAME_PROFILE_SCHEMA),
+    (SERVICE_DELETE_PROFILE, _async_delete_profile, DELETE_PROFILE_SCHEMA),
+)
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's actions."""
@@ -511,3 +906,5 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_set_device_type,
         schema=SET_DEVICE_TYPE_SCHEMA,
     )
+    for service, handler, schema in _ACTIONS:
+        hass.services.async_register(DOMAIN, service, handler, schema=schema)
