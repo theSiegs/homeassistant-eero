@@ -436,7 +436,7 @@
             "fields": {
                 "profile": {
                     "name": "Profile",
-                    "description": "(Required) The profile's name or ID. Leave it empty to take the device out of every profile."
+                    "description": "(Required) The profile's name or ID. To take the device out of every profile, enter none (or leave it empty in YAML)."
                 },
                 "target_network": {
                     "name": "Target network(s)",
@@ -1374,6 +1374,9 @@
         },
         "schedule_ambiguous": {
             "message": "{count} scheduled pauses of the profile {profile} match {schedule}; give the pause's ID."
+        },
+        "profile_configured": {
+            "message": "The profile {profile} is configured in the integration's options. Remove it there first, then delete it."
         }
     },
     "issues": {

@@ -432,3 +432,28 @@ def test_usage_down_and_up_default_to_zero() -> None:
     with_usage = make_client(hub, usage={"down_mbps": 12.5, "up_mbps": 3.5})
     assert with_usage.usage_down == 12.5
     assert with_usage.usage_up == 3.5
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "expected"),
+    [
+        ("mac", "AA-BB-CC-DD-EE-FF", "aa:bb:cc:dd:ee:ff"),
+        ("mac", "aabb.ccdd.eeff", "aa:bb:cc:dd:ee:ff"),
+        ("mac", "not a mac", "not a mac"),
+        ("protocol", " TCP ", "tcp"),
+        ("ip", " 192.0.2.10 ", "192.0.2.10"),
+        ("ip", "2001:DB8:0:0:0:0:0:1", "2001:db8::1"),
+        ("ip", "printer.local", "printer.local"),
+        ("description", "Office Printer", "Office Printer"),
+        ("client_port", 8080, 8080),
+    ],
+)
+def test_canonical_field(key, value, expected) -> None:
+    assert eero_api.network.canonical_field(key, value) == expected
+
+
+async def test_async_read_blocked_reads_the_block_list_now() -> None:
+    sdk = FakeSDK({"blacklist.get_blacklist": [{"mac": "AA:BB:CC:DD:EE:FF"}]})
+    hub = build_hub(sdk=sdk)
+    assert await make_client(hub, mac="aa:bb:cc:dd:ee:ff").async_read_blocked() is True
+    assert await make_client(hub, mac="aa:bb:cc:dd:ee:00").async_read_blocked() is False

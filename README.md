@@ -529,7 +529,7 @@ Moves a device into a profile, or out of every profile. The device is named as f
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `profile` | Yes | The profile's name (any case) or ID. Empty or `null` takes the device out of every profile. |
+| `profile` | Yes | The profile's name (any case) or ID. `none` or `unassigned` (any case), empty, or `null` takes the device out of every profile; a profile actually named `none` or `unassigned` is given by its ID. |
 | `mac`, `ip`, `device_id`, `entity_id`, `target_network` | No | As for `eero.set_device_nickname`. |
 
 ```yaml
@@ -550,7 +550,7 @@ Pauses or resumes a device's internet access. The device stays connected. Named 
 
 ### Action: `eero.block_device`
 
-Blocks a device from the network, or unblocks it. Named as for `eero.set_device_nickname`. The block list is read in the daily tier and again after the action; nothing is sent when it already shows the requested state.
+Blocks a device from the network, or unblocks it. Named as for `eero.set_device_nickname`. Nothing is sent when the block list already shows the requested state: the list read in the daily tier, or, when that has not been read, the list read from eero at the time of the action.
 
 | Field | Required | Description |
 | --- | --- | --- |
@@ -559,7 +559,7 @@ Blocks a device from the network, or unblocks it. Named as for `eero.set_device_
 
 ### Action: `eero.update_reservation`
 
-Changes a DHCP reservation. The reservation is read again first, and every field is sent, so a field not given keeps its value. The change is then read back, up to three times; if eero still reports the old values, the action fails. eero-api has not confirmed this write against a live network, so the read-back is what proves it took. Nothing is sent when nothing changes.
+Changes a DHCP reservation. MACs, IPs and protocols are compared and sent in one spelling (`aa:bb:cc:dd:ee:ff`, `tcp`), whatever their case or separators. The reservation is read again first, and every field is sent, so a field not given keeps its value. The change is then read back, up to three times; if eero still reports the old values, the action fails. eero-api has not confirmed this write against a live network, so the read-back is what proves it took. Nothing is sent when nothing changes.
 
 | Field | Required | Description |
 | --- | --- | --- |
@@ -596,7 +596,7 @@ Adds a scheduled pause to a profile: every device in the profile loses internet 
 | `days` | Yes | The days, e.g. `[monday, tuesday]`. |
 | `start`, `end` | Yes | The times, e.g. `"16:00"`. |
 | `enabled` | No | Default: `true`. |
-| `target_network` | No | Network name(s) or ID(s) to look for the profile on. Default: all networks. |
+| `target_network` | No | Network name(s) or ID(s) to look for the profile on. Default: all networks. A network whose profiles cannot be read is skipped; its error is reported only when no profile matches. |
 
 ```yaml
 action: eero.create_schedule
@@ -638,7 +638,7 @@ Renames a profile. Fields: `profile` (name or ID), `name` (the new name), and op
 
 ### Action: `eero.delete_profile`
 
-Deletes a profile. Its devices are left in no profile, and its scheduled pauses go with it. Fields: `profile` and optionally `target_network`. Its entities become unavailable; remove the profile from the integration's options as well.
+Deletes a profile. Its devices are left in no profile, and its scheduled pauses go with it. Fields: `profile` and optionally `target_network`. A profile selected in the integration's options is refused: remove it from the options first, so that no entity or poll still points at it.
 
 ## Examples
 

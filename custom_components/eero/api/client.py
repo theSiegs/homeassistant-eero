@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from eero.exceptions import EeroException
 
@@ -118,12 +118,30 @@ class EeroClient(EeroResource):
         """
         if (network := self.network) is None or "blacklist" not in network.data:
             return None
+        return self._listed(network.data["blacklist"].get("data", []))
+
+    def _listed(self, entries: Any) -> bool:
+        """Whether this client's MAC is among the block list's entries."""
         mac = (self.mac or "").replace(":", "").lower()
-        for entry in network.data["blacklist"].get("data", []):
+        for entry in entries if isinstance(entries, list) else []:
+            if not isinstance(entry, dict):
+                continue
             entry_mac = str(entry.get("mac") or entry.get("device_id") or "")
             if entry_mac.replace(":", "").lower() == mac:
                 return True
         return False
+
+    async def async_read_blocked(self) -> bool:
+        """Read the network's block list now; whether this client is on it.
+
+        For an action deciding whether to write, when the daily tier has not
+        read the block list (or does not read it at all).
+        """
+        entries = await self.api.call(
+            self.api.sdk.blacklist.get_blacklist(self.network.known_id),
+            name=f"/2.2/networks/{self.network.id}/blacklist",
+        )
+        return self._listed(entries)
 
     async def async_set_blocked(self, value: bool) -> None:
         """Add or remove this client from the network's block list."""

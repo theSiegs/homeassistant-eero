@@ -29,6 +29,9 @@ from custom_components.eero.const import (
     DOMAIN,
 )
 
+from custom_components.eero.const import CONF_MISCELLANEOUS, CONF_NETWORKS
+from eero.exceptions import EeroAPIException
+
 from conftest import NETWORK_ID, NETWORK_URL, entry_data, network_envelope
 
 WIRED_MAC = "aa:bb:cc:dd:ee:01"
@@ -554,4 +557,163 @@ async def test_target_network_limits_the_profile_search(hass, sdk) -> None:
         await call(hass, "delete_profile", profile="Kids", target_network="Elsewhere")
 
     assert raised.value.translation_key == "profile_not_found"
+    assert writes(sdk) == []
+
+
+# --- review follow-ups -------------------------------------------------------
+
+
+@pytest.mark.parametrize("profile", ["none", "None", "UNASSIGNED"])
+async def test_a_word_takes_the_device_out_from_the_action_form(hass, sdk, profile) -> None:
+    """The action form needs a value: "none" or "unassigned" unassigns."""
+    await call(hass, "set_device_profile", mac=WIRED_MAC, profile=profile)
+
+    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "111", []), {})]
+
+
+async def test_mac_ip_and_protocol_in_another_spelling_still_confirm(hass, sdk) -> None:
+    """eero stores lowercase, colon-separated MACs: an uppercase one is not a mismatch."""
+    moved = {**RESERVATION, "mac": "aa:bb:cc:dd:ee:09"}
+    sdk.set_route("reservations.get_reservations", ([RESERVATION], [moved]))
+
+    await call(
+        hass,
+        "update_reservation",
+        target_network=NETWORK_ID,
+        reservation="r1",
+        mac="AA-BB-CC-DD-EE-09",
+    )
+
+    ((_method, (_url, body), _kwargs),) = writes(sdk)
+    assert body["mac"] == "aa:bb:cc:dd:ee:09"
+
+
+async def test_an_unchanged_value_in_another_spelling_is_not_written(hass, sdk) -> None:
+    await call(
+        hass,
+        "update_reservation",
+        target_network=NETWORK_ID,
+        reservation="r1",
+        mac=WIRED_MAC.upper(),
+    )
+    await call(
+        hass, "update_port_forward", target_network=NETWORK_ID, forward="f1", protocol="TCP"
+    )
+
+    assert writes(sdk) == []
+
+
+async def test_a_stored_value_in_another_spelling_still_confirms(hass, sdk) -> None:
+    """The read-back compares canonical forms on both sides."""
+    stored_upper = {**FORWARD, "protocol": "UDP"}
+    sdk.set_route("forwards.get_forwards", ([FORWARD], [stored_upper]))
+
+    await call(
+        hass, "update_port_forward", target_network=NETWORK_ID, forward="f1", protocol="udp"
+    )
+
+    assert len(writes(sdk)) == 1
+
+
+async def test_a_configured_profile_is_not_deleted(hass, sdk) -> None:
+    """Kids is selected in the options: its entities and polls still use it."""
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(hass, "delete_profile", profile="Kids")
+
+    assert raised.value.translation_key == "profile_configured"
+    assert writes(sdk) == []
+
+
+async def test_block_device_reads_the_block_list_when_the_daily_tier_has_not(
+    hass, sdk_factory
+) -> None:
+    """No tracked client: the daily tier does not read the block list."""
+    sdk = sdk_factory(
+        {
+            "devices.get_devices": [WIRELESS],
+            "blacklist.get_blacklist": [],
+            "blacklist.add_to_blacklist": {},
+            "blacklist.remove_from_blacklist": {},
+        }
+    )
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=3, minor_version=0, data=entry_data(),
+        options={}, unique_id="someone@example.com",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not any(m == "get_blacklist" for _d, m, _a, _k in sdk.calls)
+    sdk.calls.clear()
+
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=False)
+    assert writes(sdk) == []
+    assert [m for _d, m, _a, _k in sdk.calls if m == "get_blacklist"] == ["get_blacklist"]
+
+    sdk.set_route("blacklist.get_blacklist", [{"mac": WIRELESS_MAC}])
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=True)
+    assert writes(sdk) == []
+
+    await call(hass, "block_device", mac=WIRELESS_MAC, blocked=False)
+    assert writes(sdk) == [("remove_from_blacklist", (NETWORK_ID, WIRELESS_MAC), {})]
+
+
+SECOND_ID = "7654321"
+
+
+async def _two_networks(hass, sdk_factory, profiles_route):
+    """One entry with two networks; profiles answered by profiles_route."""
+    def network_route(args, _kwargs) -> dict:
+        url = f"/2.2/networks/{args[0]}"
+        return network_envelope(
+            url=url,
+            name={NETWORK_ID: "TestNetwork", SECOND_ID: "Second"}[args[0]],
+            resources={"settings": f"{url}/settings", "profiles": f"{url}/profiles"},
+        )
+
+    sdk = sdk_factory(
+        {
+            "networks.get_network": network_route,
+            "profiles.get_profiles": profiles_route,
+            "profiles.rename_profile": {},
+        }
+    )
+    data = entry_data(**{CONF_NETWORKS: [NETWORK_ID, SECOND_ID]})
+    data[CONF_RESOURCES][SECOND_ID] = data[CONF_RESOURCES][NETWORK_ID]
+    data[CONF_MISCELLANEOUS][SECOND_ID] = data[CONF_MISCELLANEOUS][NETWORK_ID]
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=3, minor_version=0, data=data,
+        options={}, unique_id="someone@example.com",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    sdk.calls.clear()
+    return sdk
+
+
+def _second_only(args, _kwargs) -> list:
+    if args[0] == NETWORK_ID:
+        raise EeroAPIException(500, "profiles unreadable")
+    return [{"url": f"/2.2/networks/{SECOND_ID}/profiles/333", "name": "Teens", "devices": []}]
+
+
+async def test_an_unreadable_network_does_not_stop_the_profile_search(
+    hass, sdk_factory
+) -> None:
+    sdk = await _two_networks(hass, sdk_factory, _second_only)
+
+    await call(hass, "rename_profile", profile="Teens", name="Teenagers")
+
+    assert writes(sdk) == [("rename_profile", (SECOND_ID, "333", "Teenagers"), {})]
+
+
+async def test_with_no_match_the_unreadable_network_is_reported(hass, sdk_factory) -> None:
+    sdk = await _two_networks(hass, sdk_factory, _second_only)
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await call(hass, "rename_profile", profile="Kids", name="Children")
+
+    assert raised.value.translation_key == "api_error"
+    assert "profiles unreadable" in str(raised.value.translation_placeholders)
     assert writes(sdk) == []

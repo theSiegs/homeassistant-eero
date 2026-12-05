@@ -61,6 +61,38 @@ CONFIRM_READS = 3
 CONFIRM_DELAY = 2.0
 
 
+def canonical_field(key: str, value: Any) -> Any:
+    """A reservation or forward field in one spelling, for sending and comparing.
+
+    A MAC as lowercase, colon-separated pairs; a protocol in lowercase; an
+    IP address as ipaddress writes it. Anything that does not parse is kept
+    as it is.
+    """
+    if not isinstance(value, str):
+        return value
+    if key == "mac":
+        digits = "".join(ch for ch in value.lower() if ch in "0123456789abcdef")
+        if len(digits) == 12:
+            return ":".join(digits[i : i + 2] for i in range(0, 12, 2))
+        return value
+    if key == "protocol":
+        return value.strip().lower()
+    if key == "ip":
+        try:
+            return str(ip_address(value.strip()))
+        except ValueError:
+            return value
+    return value
+
+
+def _same_fields(entry: dict[str, Any], changes: dict[str, Any]) -> bool:
+    """Whether the entry already holds every change, compared in canonical form."""
+    return all(
+        canonical_field(key, entry.get(key)) == canonical_field(key, value)
+        for key, value in changes.items()
+    )
+
+
 def bare_id(url: Any) -> str | None:
     """The last path segment of an entry's own URL: the ID eero gives it."""
     if not isinstance(url, str):
@@ -693,8 +725,9 @@ class EeroNetwork(EeroResource):
                     return entry
             raise EeroException(f"No {kind[:-1]} with ID {entry_id} on this network")
 
+        changes = {key: canonical_field(key, value) for key, value in changes.items()}
         current = await read()
-        if all(current.get(key) == value for key, value in changes.items()):
+        if _same_fields(current, changes):
             return
         body = {key: current[key] for key in fields if current.get(key) is not None}
         body.update(changes)
@@ -703,7 +736,7 @@ class EeroNetwork(EeroResource):
             if attempt:
                 await asyncio.sleep(CONFIRM_DELAY)
             stored = await read()
-            if all(stored.get(key) == value for key, value in changes.items()):
+            if _same_fields(stored, changes):
                 return
         raise EeroException(
             f"eero accepted the {kind[:-1]} update but still reports the old values"

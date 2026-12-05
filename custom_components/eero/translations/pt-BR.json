@@ -436,7 +436,7 @@
             "fields": {
                 "profile": {
                     "name": "Perfil",
-                    "description": "(Obrigatório) O nome ou ID do perfil. Deixe vazio para retirar o dispositivo de todos os perfis."
+                    "description": "(Obrigatório) O nome ou ID do perfil. Para retirar o dispositivo de todos os perfis, informe none (ou deixe vazio no YAML)."
                 },
                 "target_network": {
                     "name": "Rede(s) de destino",
@@ -1374,6 +1374,9 @@
         },
         "schedule_ambiguous": {
             "message": "{count} pausas programadas do perfil {profile} correspondem a {schedule}; informe o ID da pausa."
+        },
+        "profile_configured": {
+            "message": "O perfil {profile} está configurado nas opções da integração. Remova-o de lá primeiro e depois exclua-o."
         }
     },
     "issues": {

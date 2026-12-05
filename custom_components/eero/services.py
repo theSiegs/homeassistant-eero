@@ -30,7 +30,7 @@ from homeassistant.helpers import (
 from .api import EeroAuthenticationException, EeroException
 from .api.client import EeroClient
 from .api.const import DEVICE_TYPES, SUPPORTED_APPS
-from .api.network import EeroNetwork
+from .api.network import EeroNetwork, canonical_field
 from .api.profile import EeroProfile, pause_id
 from .const import (
     ATTR_AUTOMATIC,
@@ -193,8 +193,12 @@ def _device_schema(fields: dict[Any, Any]) -> Any:
     )
 
 
-# None or blank: take the device out of every profile. Required, so that
-# leaving the field out by mistake does not unassign the device.
+# None, blank, "none" or "unassigned" (any case): take the device out of
+# every profile; the words let the action form, which needs a value, do it.
+# Required, so that leaving the field out by mistake does not unassign the
+# device. A profile actually named one of the words is given by its ID.
+NO_PROFILE = ("", "none", "unassigned")
+
 SET_DEVICE_PROFILE_SCHEMA = _device_schema(
     {vol.Required(ATTR_PROFILE): vol.Any(None, vol.All(cv.string, str.strip))}
 )
@@ -203,13 +207,19 @@ BLOCK_DEVICE_SCHEMA = _device_schema({vol.Required(ATTR_BLOCKED): cv.boolean})
 
 _NAME = vol.All(cv.string, str.strip, vol.Length(min=1))
 
+
+def _canonical(key: str) -> Any:
+    """A string field in the one spelling eero stores (see canonical_field)."""
+    return vol.All(cv.string, lambda value: canonical_field(key, value))
+
+
 UPDATE_RESERVATION_SCHEMA = vol.All(
     vol.Schema(
         {
             **_TARGET_NETWORK_REQUIRED,
             vol.Required(ATTR_RESERVATION): cv.string,
-            vol.Optional(ATTR_IP): cv.string,
-            vol.Optional(ATTR_MAC): cv.string,
+            vol.Optional(ATTR_IP): _canonical(ATTR_IP),
+            vol.Optional(ATTR_MAC): _canonical(ATTR_MAC),
             vol.Optional(ATTR_DESCRIPTION): cv.string,
             vol.Optional(ATTR_PUBLIC_STATIC_IP): cv.boolean,
         }
@@ -222,10 +232,10 @@ UPDATE_PORT_FORWARD_SCHEMA = vol.All(
         {
             **_TARGET_NETWORK_REQUIRED,
             vol.Required(ATTR_FORWARD): cv.string,
-            vol.Optional(ATTR_IP): cv.string,
+            vol.Optional(ATTR_IP): _canonical(ATTR_IP),
             vol.Optional(ATTR_CLIENT_PORT): cv.positive_int,
             vol.Optional(ATTR_GATEWAY_PORT): cv.positive_int,
-            vol.Optional(ATTR_PROTOCOL): cv.string,
+            vol.Optional(ATTR_PROTOCOL): _canonical(ATTR_PROTOCOL),
             vol.Optional(ATTR_DESCRIPTION): cv.string,
             vol.Optional(ATTR_ENABLED): cv.boolean,
         }
@@ -648,21 +658,35 @@ async def _async_find_profile(
 ) -> tuple[ConfigEntry, EeroRuntime, EeroProfile]:
     """Read the profiles of every targeted network now; return the one named.
 
-    Every profile is searched, not only those configured as entities.
+    Every profile is searched, not only those configured as entities. A
+    network whose profiles cannot be read does not stop the search on the
+    others; its failure is raised only when no profile matched.
     """
     reference = data[ATTR_PROFILE]
     candidates: list[tuple[ConfigEntry, EeroRuntime, EeroProfile]] = []
+    failures = _ActionFailures(hass)
     for entry, runtime, network in _loaded_networks(hass, data[ATTR_TARGET_NETWORK]):
-        for profile in await _async_mapped(hass, entry, network.async_read_profiles()):
-            candidates.append((entry, runtime, profile))
-    return _match_one(
-        candidates,
-        reference,
-        lambda item: item[2].id,
-        lambda item: item[2].name,
-        "profile",
-        {"profile": reference},
-    )
+
+        async def read(
+            entry: ConfigEntry = entry, runtime: EeroRuntime = runtime, network: EeroNetwork = network
+        ) -> None:
+            for profile in await network.async_read_profiles():
+                candidates.append((entry, runtime, profile))
+
+        await failures.run(entry, read())
+    try:
+        return _match_one(
+            candidates,
+            reference,
+            lambda item: item[2].id,
+            lambda item: item[2].name,
+            "profile",
+            {"profile": reference},
+        )
+    except ServiceValidationError as error:
+        if error.translation_key == "profile_not_found":
+            failures.raise_if_any()
+        raise
 
 
 async def _async_refresh(runtime: EeroRuntime, *tiers: str) -> None:
@@ -675,6 +699,8 @@ async def _async_set_device_profile(service: ServiceCall) -> None:
     network = client.network
     profiles = await _async_mapped(hass, entry, network.async_read_profiles())
     reference = service.data[ATTR_PROFILE]
+    if reference is not None and reference.lower() in NO_PROFILE:
+        reference = None
     target = (
         _match_one(
             profiles,
@@ -704,7 +730,13 @@ async def _async_block_device(service: ServiceCall) -> None:
     hass = service.hass
     data = dict(service.data)
     entry, runtime, client = _find_client(hass, data)
-    if client.blocked == data[ATTR_BLOCKED]:
+    blocked = client.blocked
+    if blocked is None:
+        # The daily tier has not read the block list (or does not read it):
+        # read it now, rather than send a write that may change nothing, or
+        # an unblock eero answers with 404.
+        blocked = await _async_mapped(hass, entry, client.async_read_blocked())
+    if blocked == data[ATTR_BLOCKED]:
         return
     failures = _ActionFailures(hass)
     await failures.run(entry, client.async_set_blocked(data[ATTR_BLOCKED]))
@@ -832,8 +864,20 @@ async def _async_rename_profile(service: ServiceCall) -> None:
 
 
 async def _async_delete_profile(service: ServiceCall) -> None:
+    """Delete a profile that is not configured as entities.
+
+    A configured profile is refused: its entities, and the per-profile reads
+    of every poll, would point at a profile that no longer exists. Removing
+    it from the integration's options first takes both away.
+    """
     hass = service.hass
     entry, runtime, profile = await _async_find_profile(hass, dict(service.data))
+    if profile.id in runtime.resources.get(profile.network.known_id, {}).get(CONF_PROFILES, []):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="profile_configured",
+            translation_placeholders={"profile": profile.name or str(profile.id)},
+        )
     failures = _ActionFailures(hass)
     await failures.run(entry, profile.async_delete())
     await _async_refresh(runtime, TIER_FAST)
