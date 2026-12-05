@@ -326,7 +326,10 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="forwards",
         tier=TIER_DAILY,
-        extra_attrs={"forwards": attrgetter("forward_ids")},
+        extra_attrs={
+            "forwards": attrgetter("forward_ids"),
+            "forward_list": attrgetter("forward_details"),
+        },
     ),
     EeroSensorEntityDescription(
         key="gateway_ip",
@@ -379,7 +382,10 @@ SENSOR_DESCRIPTIONS: list[EeroSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="reservations",
         tier=TIER_DAILY,
-        extra_attrs={"reservations": attrgetter("reservation_ids")},
+        extra_attrs={
+            "reservations": attrgetter("reservation_ids"),
+            "reservation_list": attrgetter("reservation_details"),
+        },
     ),
     EeroSensorEntityDescription(
         key="signal",
@@ -571,6 +577,10 @@ class EeroWanThroughputSensor(CoordinatorEntity[EeroBurstCoordinator], SensorEnt
 
 class EeroSensorEntity(EeroEntity[EeroSensorEntityDescription], SensorEntity):
     """Representation of an Eero sensor entity."""
+
+    # The full lists hold IPs and MACs and change rarely: kept in the state,
+    # not written to the recorder's history on every change.
+    _unrecorded_attributes = frozenset({"reservation_list", "forward_list"})
 
     entity_description: EeroSensorEntityDescription
 

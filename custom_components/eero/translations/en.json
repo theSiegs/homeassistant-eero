@@ -369,6 +369,74 @@
                     "description": "(Optional) Switch both families back to automatic (ISP-provided) DNS, ignoring ipv4/ipv6. Defaults to false."
                 }
             }
+        },
+        "update_reservation": {
+            "name": "Update reservation",
+            "description": "Change a DHCP reservation. Fields left out keep their value.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Required) Name(s) or ID(s) of the network(s) the reservation is on."
+                },
+                "reservation": {
+                    "name": "Reservation",
+                    "description": "(Required) The reservation's ID, from the Reservations sensor."
+                },
+                "ip": {
+                    "name": "IP address",
+                    "description": "(Optional) The new reserved IP address."
+                },
+                "mac": {
+                    "name": "MAC address",
+                    "description": "(Optional) The new MAC address."
+                },
+                "description": {
+                    "name": "Description",
+                    "description": "(Optional) The new label."
+                },
+                "public_static_ip": {
+                    "name": "Public static IP",
+                    "description": "(Optional) Whether the reservation also has a public static IP."
+                }
+            }
+        },
+        "update_port_forward": {
+            "name": "Update port forward",
+            "description": "Change a port forward. Fields left out keep their value.",
+            "fields": {
+                "target_network": {
+                    "name": "Target network(s)",
+                    "description": "(Required) Name(s) or ID(s) of the network(s) the forward is on."
+                },
+                "forward": {
+                    "name": "Port forward",
+                    "description": "(Required) The forward's ID, from the Port forwards sensor."
+                },
+                "ip": {
+                    "name": "IP address",
+                    "description": "(Optional) The new internal IP address."
+                },
+                "client_port": {
+                    "name": "Client port",
+                    "description": "(Optional) The new internal port."
+                },
+                "gateway_port": {
+                    "name": "Gateway port",
+                    "description": "(Optional) The new external port."
+                },
+                "protocol": {
+                    "name": "Protocol",
+                    "description": "(Optional) The new protocol, e.g. tcp or udp."
+                },
+                "description": {
+                    "name": "Description",
+                    "description": "(Optional) The new label."
+                },
+                "enabled": {
+                    "name": "Enabled",
+                    "description": "(Optional) Whether the forward is active."
+                }
+            }
         }
     },
     "selector": {
@@ -598,6 +666,9 @@
                 "state_attributes": {
                     "forwards": {
                         "name": "Port forward IDs"
+                    },
+                    "forward_list": {
+                        "name": "Port forwards"
                     }
                 }
             },
@@ -641,6 +712,9 @@
                 "state_attributes": {
                     "reservations": {
                         "name": "Reservation IDs"
+                    },
+                    "reservation_list": {
+                        "name": "Reservations"
                     }
                 }
             },

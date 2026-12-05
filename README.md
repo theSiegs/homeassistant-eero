@@ -273,8 +273,8 @@ An entity is only created when the network reports the feature it reads, so not 
 | Reboot | button | Reboots every eero on the network. | |
 | Run Speed Test | button | Starts a speed test; the result appears in Download Speed and Upload Speed about a minute later. | |
 | Run Internet Backup Test | button | Checks the internet backup connection. | eero Plus |
-| Reservations | sensor | Number of DHCP reservations. Attribute `reservations` lists each reservation's ID with its description. | Daily tier |
-| Port forwards | sensor | Number of port forwards. Attribute `forwards` lists each forward's ID with its description. | Daily tier |
+| Reservations | sensor | Number of DHCP reservations. Attribute `reservations` lists each reservation's ID with its description; `reservation_list` lists each in full (`id`, `ip`, `mac`, `description`, `public_static_ip`). The full list is not kept in the recorder's history. | Daily tier |
+| Port forwards | sensor | Number of port forwards. Attribute `forwards` lists each forward's ID with its description; `forward_list` lists each in full (`id`, `ip`, `client_port`, `gateway_port`, `protocol`, `description`, `enabled`). The full list is not kept in the recorder's history. | Daily tier |
 | Ad Blocking Status | sensor | Whether ad blocking is off, on for the network, or on per profile. | Plus |
 | Data Usage Day / Week / Month | sensor | Download plus upload bytes; download and upload as attributes. | Activity (day and month need Plus) |
 | Unprofiled data usage | sensor | Today's data usage of devices without a profile. | Activity |
@@ -483,6 +483,34 @@ data:
   ipv6:
     - "2606:4700:4700::1111"
 ```
+
+### Action: `eero.update_reservation`
+
+Changes a DHCP reservation. MACs, IPs and protocols are compared and sent in one spelling (`aa:bb:cc:dd:ee:ff`, `tcp`), whatever their case or separators. The reservation is read again first, and every field is sent, so a field not given keeps its value. The change is then read back, up to three times; if eero still reports the old values, the action fails. eero-api has not confirmed this write against a live network, so the read-back is what proves it took. Nothing is sent when nothing changes.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `target_network` | Yes | Network name(s) or ID(s). |
+| `reservation` | Yes | The reservation's ID, from the **Reservations** sensor. |
+| `ip`, `mac`, `description`, `public_static_ip` | At least one | The new values. |
+
+```yaml
+action: eero.update_reservation
+data:
+  target_network: Home
+  reservation: "1234567"
+  ip: 192.0.2.11
+```
+
+### Action: `eero.update_port_forward`
+
+Changes a port forward, in the same way as `eero.update_reservation`.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `target_network` | Yes | Network name(s) or ID(s). |
+| `forward` | Yes | The forward's ID, from the **Port forwards** sensor. |
+| `ip`, `client_port`, `gateway_port`, `protocol`, `description`, `enabled` | At least one | The new values. |
 
 ## Examples
 

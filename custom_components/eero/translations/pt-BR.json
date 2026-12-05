@@ -369,6 +369,74 @@
                     "description": "(Opcional) Retorna as duas famílias para o DNS automático (fornecido pelo provedor), ignorando ipv4/ipv6. O padrão é falso."
                 }
             }
+        },
+        "update_reservation": {
+            "name": "Atualizar reserva",
+            "description": "Altera uma reserva de DHCP. Campos omitidos mantêm o valor.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Obrigatório) Nome(s) ou ID(s) da(s) rede(s) da reserva."
+                },
+                "reservation": {
+                    "name": "Reserva",
+                    "description": "(Obrigatório) O ID da reserva, do sensor Reservas."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O novo endereço IP reservado."
+                },
+                "mac": {
+                    "name": "Endereço MAC",
+                    "description": "(Opcional) O novo endereço MAC."
+                },
+                "description": {
+                    "name": "Descrição",
+                    "description": "(Opcional) O novo rótulo."
+                },
+                "public_static_ip": {
+                    "name": "IP público estático",
+                    "description": "(Opcional) Se a reserva também tem um IP público estático."
+                }
+            }
+        },
+        "update_port_forward": {
+            "name": "Atualizar redirecionamento de porta",
+            "description": "Altera um redirecionamento de porta. Campos omitidos mantêm o valor.",
+            "fields": {
+                "target_network": {
+                    "name": "Rede(s) de destino",
+                    "description": "(Obrigatório) Nome(s) ou ID(s) da(s) rede(s) do redirecionamento."
+                },
+                "forward": {
+                    "name": "Redirecionamento",
+                    "description": "(Obrigatório) O ID do redirecionamento, do sensor Redirecionamentos de porta."
+                },
+                "ip": {
+                    "name": "Endereço IP",
+                    "description": "(Opcional) O novo endereço IP interno."
+                },
+                "client_port": {
+                    "name": "Porta do cliente",
+                    "description": "(Opcional) A nova porta interna."
+                },
+                "gateway_port": {
+                    "name": "Porta do gateway",
+                    "description": "(Opcional) A nova porta externa."
+                },
+                "protocol": {
+                    "name": "Protocolo",
+                    "description": "(Opcional) O novo protocolo, por exemplo tcp ou udp."
+                },
+                "description": {
+                    "name": "Descrição",
+                    "description": "(Opcional) O novo rótulo."
+                },
+                "enabled": {
+                    "name": "Ativado",
+                    "description": "(Opcional) Se o redirecionamento está ativo."
+                }
+            }
         }
     },
     "selector": {
@@ -598,6 +666,9 @@
                 "state_attributes": {
                     "forwards": {
                         "name": "IDs dos redirecionamentos"
+                    },
+                    "forward_list": {
+                        "name": "Redirecionamentos de porta"
                     }
                 }
             },
@@ -641,6 +712,9 @@
                 "state_attributes": {
                     "reservations": {
                         "name": "IDs das reservas"
+                    },
+                    "reservation_list": {
+                        "name": "Reservas"
                     }
                 }
             },

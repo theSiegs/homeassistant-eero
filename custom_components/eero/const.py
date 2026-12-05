@@ -119,6 +119,8 @@ SERVICE_DELETE_PORT_FORWARD = "delete_port_forward"
 SERVICE_DELETE_RESERVATION = "delete_reservation"
 SERVICE_SET_BLOCKED_APPS = "set_blocked_apps"
 SERVICE_SET_CUSTOM_DNS = "set_custom_dns"
+SERVICE_UPDATE_PORT_FORWARD = "update_port_forward"
+SERVICE_UPDATE_RESERVATION = "update_reservation"
 
 CONF_MISCELLANEOUS = "miscellaneous"
 CONF_PREFIX_NETWORK_NAME = "prefix_network_name"

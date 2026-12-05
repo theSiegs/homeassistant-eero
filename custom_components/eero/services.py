@@ -6,7 +6,7 @@ is configured; each handler skips entries that are not loaded.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -19,11 +19,13 @@ else:
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import (
+    config_validation as cv,
+)
 
 from .api import EeroAuthenticationException, EeroException
 from .api.const import SUPPORTED_APPS
-from .api.network import EeroNetwork
+from .api.network import EeroNetwork, canonical_field
 from .const import (
     ATTR_AUTOMATIC,
     ATTR_BLOCKED_APPS,
@@ -50,6 +52,8 @@ from .const import (
     SERVICE_DELETE_RESERVATION,
     SERVICE_SET_BLOCKED_APPS,
     SERVICE_SET_CUSTOM_DNS,
+    SERVICE_UPDATE_PORT_FORWARD,
+    SERVICE_UPDATE_RESERVATION,
     TIER_DAILY,
     TIER_FAST,
 )
@@ -119,6 +123,44 @@ SET_CUSTOM_DNS_SCHEMA = vol.Schema(
         vol.Optional(ATTR_IPV6): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional(ATTR_AUTOMATIC, default=False): cv.boolean,
     }
+)
+
+
+def _canonical(key: str) -> Any:
+    """A string field in the one spelling eero stores (see canonical_field)."""
+    return vol.All(cv.string, lambda value: canonical_field(key, value))
+
+
+UPDATE_RESERVATION_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_TARGET_NETWORK_REQUIRED,
+            vol.Required(ATTR_RESERVATION): cv.string,
+            vol.Optional(ATTR_IP): _canonical(ATTR_IP),
+            vol.Optional(ATTR_MAC): _canonical(ATTR_MAC),
+            vol.Optional(ATTR_DESCRIPTION): cv.string,
+            vol.Optional(ATTR_PUBLIC_STATIC_IP): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_IP, ATTR_MAC, ATTR_DESCRIPTION, ATTR_PUBLIC_STATIC_IP),
+)
+
+UPDATE_PORT_FORWARD_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_TARGET_NETWORK_REQUIRED,
+            vol.Required(ATTR_FORWARD): cv.string,
+            vol.Optional(ATTR_IP): _canonical(ATTR_IP),
+            vol.Optional(ATTR_CLIENT_PORT): cv.positive_int,
+            vol.Optional(ATTR_GATEWAY_PORT): cv.positive_int,
+            vol.Optional(ATTR_PROTOCOL): _canonical(ATTR_PROTOCOL),
+            vol.Optional(ATTR_DESCRIPTION): cv.string,
+            vol.Optional(ATTR_ENABLED): cv.boolean,
+        }
+    ),
+    cv.has_at_least_one_key(
+        ATTR_IP, ATTR_CLIENT_PORT, ATTR_GATEWAY_PORT, ATTR_PROTOCOL, ATTR_DESCRIPTION, ATTR_ENABLED
+    ),
 )
 
 
@@ -275,6 +317,43 @@ async def _async_set_custom_dns(service: ServiceCall) -> None:
     )
 
 
+_RESERVATION_CHANGES = (ATTR_IP, ATTR_MAC, ATTR_DESCRIPTION, ATTR_PUBLIC_STATIC_IP)
+_FORWARD_CHANGES = (
+    ATTR_IP,
+    ATTR_CLIENT_PORT,
+    ATTR_GATEWAY_PORT,
+    ATTR_PROTOCOL,
+    ATTR_DESCRIPTION,
+    ATTR_ENABLED,
+)
+
+
+async def _async_update_reservation(service: ServiceCall) -> None:
+    changes = {key: service.data[key] for key in _RESERVATION_CHANGES if key in service.data}
+    await _async_network_action(
+        service.hass,
+        service.data[ATTR_TARGET_NETWORK],
+        lambda network: network.async_update_reservation(
+            service.data[ATTR_RESERVATION], changes
+        ),
+    )
+
+
+async def _async_update_port_forward(service: ServiceCall) -> None:
+    changes = {key: service.data[key] for key in _FORWARD_CHANGES if key in service.data}
+    await _async_network_action(
+        service.hass,
+        service.data[ATTR_TARGET_NETWORK],
+        lambda network: network.async_update_port_forward(service.data[ATTR_FORWARD], changes),
+    )
+
+
+_ACTIONS: tuple[tuple[str, Callable[[ServiceCall], Coroutine[Any, Any, None]], Any], ...] = (
+    (SERVICE_UPDATE_RESERVATION, _async_update_reservation, UPDATE_RESERVATION_SCHEMA),
+    (SERVICE_UPDATE_PORT_FORWARD, _async_update_port_forward, UPDATE_PORT_FORWARD_SCHEMA),
+)
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's actions."""
@@ -314,3 +393,5 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_set_custom_dns,
         schema=SET_CUSTOM_DNS_SCHEMA,
     )
+    for service, handler, schema in _ACTIONS:
+        hass.services.async_register(DOMAIN, service, handler, schema=schema)

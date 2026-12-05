@@ -82,3 +82,83 @@ set_custom_dns:
     automatic:
       required: False
       example: false
+update_reservation:
+  fields:
+    target_network:
+      required: True
+      example: My Network or 1234567
+      selector:
+        text:
+    reservation:
+      required: True
+      example: the reservation's own ID
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    mac:
+      required: False
+      example: "aa:bb:cc:dd:ee:ff"
+      selector:
+        text:
+    description:
+      required: False
+      example: Office printer
+      selector:
+        text:
+    public_static_ip:
+      required: False
+      example: false
+      selector:
+        boolean:
+update_port_forward:
+  fields:
+    target_network:
+      required: True
+      example: My Network or 1234567
+      selector:
+        text:
+    forward:
+      required: True
+      example: the forward's own ID
+      selector:
+        text:
+    ip:
+      required: False
+      example: 192.0.2.10
+      selector:
+        text:
+    client_port:
+      required: False
+      example: 8080
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    gateway_port:
+      required: False
+      example: 8080
+      selector:
+        number:
+          min: 1
+          max: 65535
+          mode: box
+    protocol:
+      required: False
+      example: tcp
+      selector:
+        text:
+    description:
+      required: False
+      example: Home server
+      selector:
+        text:
+    enabled:
+      required: False
+      example: true
+      selector:
+        boolean:

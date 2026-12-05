@@ -149,6 +149,12 @@
         },
         "set_custom_dns": {
             "service": "mdi:dns"
+        },
+        "update_reservation": {
+            "service": "mdi:ip-network-outline"
+        },
+        "update_port_forward": {
+            "service": "mdi:router-network"
         }
     }
 }
