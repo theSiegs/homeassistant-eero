@@ -432,11 +432,11 @@
         },
         "set_device_profile": {
             "name": "Set device profile",
-            "description": "Move a device on the network into a profile, or out of every profile.",
+            "description": "Move a device on the network into a profile.",
             "fields": {
                 "profile": {
                     "name": "Profile",
-                    "description": "(Required) The profile's name or ID. To take the device out of every profile, enter none (or leave it empty in YAML)."
+                    "description": "(Required) The profile's name or ID. eero takes the device out of its old profile. A device cannot be taken out of every profile from here."
                 },
                 "target_network": {
                     "name": "Target network(s)",
@@ -1362,6 +1362,9 @@
         },
         "entity_without_device": {
             "message": "{entity_id} does not belong to a device."
+        },
+        "no_profile_unsupported": {
+            "message": "eero does not let a device be taken out of every profile from Home Assistant. Move it into another profile instead."
         },
         "profile_not_found": {
             "message": "No eero profile matches {profile}."

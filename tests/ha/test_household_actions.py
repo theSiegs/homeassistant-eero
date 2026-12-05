@@ -224,15 +224,15 @@ async def test_move_a_device_from_one_profile_to_another(hass, sdk, store) -> No
     assert store.profiles[0]["devices"] == []
 
 
-async def test_a_device_eero_leaves_in_its_old_profile_is_taken_out(hass, sdk, store) -> None:
+async def test_a_device_eero_leaves_in_its_old_profile_is_an_error(hass, sdk, store) -> None:
+    """Not cleaned up: writing the old profile without it is the write eero refuses."""
     store.moves = False
 
-    await call(hass, "set_device_profile", mac=WIRED_MAC, profile="adults")
+    with pytest.raises(HomeAssistantError) as raised:
+        await call(hass, "set_device_profile", mac=WIRED_MAC, profile="adults")
 
-    assert writes(sdk) == [
-        ("set_profile_devices", (NETWORK_ID, "222", [WIRED_URL]), {}),
-        ("set_profile_devices", (NETWORK_ID, "111", []), {}),
-    ]
+    assert raised.value.translation_key == "api_error"
+    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "222", [WIRED_URL]), {})]
 
 
 async def test_a_move_eero_does_not_keep_is_an_error(hass, sdk, store) -> None:
@@ -301,16 +301,23 @@ async def test_an_untracked_device_joins_a_profile_by_id(hass, sdk) -> None:
     ]
 
 
-@pytest.mark.parametrize("profile", ["", None])
-async def test_an_empty_profile_takes_the_device_out(hass, sdk, profile) -> None:
-    await call(hass, "set_device_profile", mac=WIRED_MAC, profile=profile)
+@pytest.mark.parametrize("profile", ["", None, "none", "None", "UNASSIGNED"])
+async def test_no_profile_is_refused_with_the_reason(hass, sdk, profile) -> None:
+    """eero refuses the write that drops a device from a profile's list.
 
-    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "111", []), {})]
+    No other way to clear a device's profile has been seen working live, so
+    the action says so instead of sending a write eero answers with
+    error.form.errors, and reads nothing either.
+    """
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(hass, "set_device_profile", mac=WIRED_MAC, profile=profile)
+
+    assert raised.value.translation_key == "no_profile_unsupported"
+    assert writes(sdk) == []
 
 
 async def test_already_in_the_profile_writes_nothing(hass, sdk) -> None:
     await call(hass, "set_device_profile", mac=WIRED_MAC, profile="Kids")
-    await call(hass, "set_device_profile", mac=WIRELESS_MAC, profile="")
 
     assert writes(sdk) == []
 
@@ -644,12 +651,12 @@ async def test_target_network_limits_the_profile_search(hass, sdk) -> None:
 # --- review follow-ups -------------------------------------------------------
 
 
-@pytest.mark.parametrize("profile", ["none", "None", "UNASSIGNED"])
-async def test_a_word_takes_the_device_out_from_the_action_form(hass, sdk, profile) -> None:
-    """The action form needs a value: "none" or "unassigned" unassigns."""
-    await call(hass, "set_device_profile", mac=WIRED_MAC, profile=profile)
+async def test_a_profile_named_none_is_a_profile(hass, sdk, store) -> None:
+    store.profiles.append({"url": f"{NETWORK_URL}/profiles/333", "name": "None", "devices": []})
 
-    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "111", []), {})]
+    await call(hass, "set_device_profile", mac=WIRED_MAC, profile="none")
+
+    assert writes(sdk) == [("set_profile_devices", (NETWORK_ID, "333", [WIRED_URL]), {})]
 
 
 async def test_mac_ip_and_protocol_in_another_spelling_still_confirm(hass, sdk) -> None:

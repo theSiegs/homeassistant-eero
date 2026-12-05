@@ -164,7 +164,10 @@ def full_routes() -> dict:
                 "devices": [{"url": CLIENT_WIRED, "mac": "aa", "connected": True}],
                 "premium_dns": {"blocked_applications": ["netflix"]},
                 "unified_content_filters": {"dns_policies": {"block_gaming_content": False}},
-            }
+            },
+            # Not selected in the options: only a second choice for the
+            # profile select, which has no "no profile" option.
+            {"url": f"{NETWORK_URL}/profiles/p2", "name": "Adults", "paused": False, "devices": []},
         ]
     )
     schedule = [

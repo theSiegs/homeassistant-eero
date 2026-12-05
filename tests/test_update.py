@@ -195,12 +195,8 @@ async def test_client_profile_assignment_reads_and_moves_between_profiles() -> N
     clients = {client.mac: client for client in net.clients}
 
     assert clients[mac].profile_assignment == "Kids"
-    assert clients[other_mac].profile_assignment == "Unassigned"
-    assert sorted(clients[mac].profile_assignment_options) == [
-        "Adults",
-        "Kids",
-        "Unassigned",
-    ]
+    assert clients[other_mac].profile_assignment is None
+    assert sorted(clients[mac].profile_assignment_options) == ["Adults", "Kids"]
 
     sdk.calls.clear()
     await clients[mac].async_set_profile_assignment("Adults")

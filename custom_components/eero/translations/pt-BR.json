@@ -432,11 +432,11 @@
         },
         "set_device_profile": {
             "name": "Definir perfil do dispositivo",
-            "description": "Move um dispositivo da rede para um perfil, ou o retira de todos os perfis.",
+            "description": "Move um dispositivo da rede para um perfil.",
             "fields": {
                 "profile": {
                     "name": "Perfil",
-                    "description": "(Obrigatório) O nome ou ID do perfil. Para retirar o dispositivo de todos os perfis, informe none (ou deixe vazio no YAML)."
+                    "description": "(Obrigatório) O nome ou ID do perfil. O eero retira o dispositivo do perfil anterior. Não é possível retirar o dispositivo de todos os perfis por aqui."
                 },
                 "target_network": {
                     "name": "Rede(s) de destino",
@@ -1362,6 +1362,9 @@
         },
         "entity_without_device": {
             "message": "{entity_id} não pertence a um dispositivo."
+        },
+        "no_profile_unsupported": {
+            "message": "O eero não permite retirar um dispositivo de todos os perfis pelo Home Assistant. Mova-o para outro perfil."
         },
         "profile_not_found": {
             "message": "Nenhum perfil eero corresponde a {profile}."

@@ -199,7 +199,8 @@ def test_name_mac() -> None:
     assert client.name_mac == "Phone (aa)"
 
 
-def test_profile_assignment_options_includes_unassigned_sentinel() -> None:
+def test_profile_assignment_options_are_the_profile_names() -> None:
+    """No "no profile" option: eero refuses taking a device out of every profile."""
     hub = build_hub()
     client = make_client(
         hub,
@@ -212,15 +213,10 @@ def test_profile_assignment_options_includes_unassigned_sentinel() -> None:
             }
         },
     )
-    assert client.profile_assignment_options == [
-        eero_api.client.UNASSIGNED_PROFILE,
-        "Kids",
-        "Adults",
-    ]
+    assert client.profile_assignment_options == ["Kids", "Adults"]
 
 
-def test_profile_assignment_options_list_a_real_unassigned_profile_once() -> None:
-    """A profile named like the sentinel takes the option over."""
+def test_profile_assignment_options_list_a_profile_named_unassigned() -> None:
     hub = build_hub()
     client = make_client(
         hub,
@@ -390,7 +386,7 @@ def test_profile_assignment_none_when_profiles_never_fetched() -> None:
     assert client.profile_assignment is None
 
 
-def test_profile_assignment_unassigned_when_not_in_any_profile() -> None:
+def test_profile_assignment_none_when_not_in_any_profile() -> None:
     hub = build_hub()
     client = make_client(
         hub,
@@ -398,7 +394,7 @@ def test_profile_assignment_unassigned_when_not_in_any_profile() -> None:
             "profiles": {"data": [{"url": f"{NETWORK_URL}/profiles/p1", "name": "Kids"}]}
         },
     )
-    assert client.profile_assignment == eero_api.client.UNASSIGNED_PROFILE
+    assert client.profile_assignment is None
 
 
 def test_profile_assignment_resolves_assigned_profile_name() -> None:

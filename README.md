@@ -340,7 +340,7 @@ Their state comes from the profile's DNS-policy settings, read in the daily tier
 | Connected | binary_sensor | Whether the device is connected. Wireless clients add band, channel and bandwidth attributes. | |
 | Paused | switch | Pauses the device's internet access. | |
 | Blocked | switch | Blocks the device from the network, or unblocks it. | Daily tier |
-| Profile | select | Moves the device to a profile, or to none. | Only on networks with at least one profile selected |
+| Profile | select | Moves the device to another profile (there is no "no profile" option: eero refuses taking a device out of every profile). Unknown while the device is in no profile. | Only on networks with at least one profile selected |
 | Nickname | text | The name the eero app shows for the device. | |
 | Device type | select | The type the eero app shows for the device, which sets its category and icon. | |
 | IP Address | sensor | The device's IP address. | |
@@ -525,11 +525,11 @@ data:
 
 ### Action: `eero.set_device_profile`
 
-Moves a device into a profile, or out of every profile. The device is named as for [`eero.set_device_nickname`](#action-eeroset_device_nickname), so it can be any device on the network, tracked or not. The profiles are read again first, from eero: a profile is changed by sending its whole device list, so the action refuses, without writing, when a profile's current list cannot be read. Nothing is sent when the device is already where it should be.
+Moves a device into a profile. The device is named as for [`eero.set_device_nickname`](#action-eeroset_device_nickname), so it can be any device on the network, tracked or not. The profiles are read again first, from eero: a profile is changed by sending its whole device list, so the action refuses, without writing, when a profile's current list cannot be read. Nothing is sent when the device is already where it should be.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `profile` | Yes | The profile's name (any case) or ID. `none` or `unassigned` (any case), empty, or `null` takes the device out of every profile; a profile actually named `none` or `unassigned` is that profile instead. Moving a device writes only the profile it joins (eero takes it out of the old one) and then reads the profiles back to confirm. |
+| `profile` | Yes | The profile's name (any case) or ID. Only the profile the device joins is written (eero takes it out of the old one), and the profiles are then read back to confirm. A device cannot be taken out of every profile: eero refuses the write that drops a device from a profile's list (`error.form.errors`), so `none`, `unassigned`, empty or `null` are refused with that reason; move the device into another profile instead. A profile actually named `none` or `unassigned` is that profile. |
 | `mac`, `ip`, `device_id`, `entity_id`, `target_network` | No | As for `eero.set_device_nickname`. |
 
 ```yaml

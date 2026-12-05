@@ -880,7 +880,8 @@ async def test_select_profile_assignment_moves_a_client(hass, sdk_factory) -> No
     assert entity_id is not None
     state = hass.states.get(entity_id)
     assert state.state == "Kids"
-    assert set(state.attributes["options"]) == {"Unassigned", "Kids", "Adults"}
+    # No "no profile" option: eero refuses taking a device out of every profile.
+    assert state.attributes["options"] == ["Kids", "Adults"]
 
     sdk.calls.clear()
     sdk.set_route("profiles.get_profiles", store.get)
@@ -901,7 +902,7 @@ async def test_select_profile_assignment_moves_a_client(hass, sdk_factory) -> No
 async def test_select_profile_assignment_with_a_profile_named_unassigned(
     hass, sdk_factory
 ) -> None:
-    """A real profile named like the sentinel is listed once and is joined."""
+    """A real profile named "Unassigned" is an ordinary option and is joined."""
     mac = "aa:bb:cc:dd:ee:ff"
     device_url = f"{NETWORK_URL}/devices/{mac}"
     device = {"url": device_url, "mac": mac, "wireless": False, "nickname": "TestClient"}

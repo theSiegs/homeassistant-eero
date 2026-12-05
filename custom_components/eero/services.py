@@ -193,10 +193,10 @@ def _device_schema(fields: dict[Any, Any]) -> Any:
     )
 
 
-# None, blank, "none" or "unassigned" (any case): take the device out of
-# every profile; the words let the action form, which needs a value, do it.
-# Required, so that leaving the field out by mistake does not unassign the
-# device. A profile actually named one of the words is that profile.
+# None, blank, "none" or "unassigned" (any case) ask for no profile, which
+# eero does not allow from here (see NO_PROFILE_UNSUPPORTED in api.client):
+# the action refuses them with that reason rather than "no such profile". A
+# profile actually named one of the words is that profile.
 NO_PROFILE = ("", "none", "unassigned")
 
 SET_DEVICE_PROFILE_SCHEMA = _device_schema(
@@ -698,30 +698,23 @@ async def _async_set_device_profile(service: ServiceCall) -> None:
     entry, runtime, client = _find_client(hass, dict(service.data))
     network = client.network
     profiles = await _async_mapped(hass, entry, network.async_read_profiles())
-    reference = service.data[ATTR_PROFILE]
-    if (
-        reference is not None
-        and reference.lower() in NO_PROFILE
-        and not (
-            reference
-            and any(
-                reference.lower() in (profile.id, (profile.name or "").strip().lower())
-                for profile in profiles
-            )
+    reference = service.data[ATTR_PROFILE] or ""
+    names_a_profile = any(
+        reference.lower() in (profile.id, (profile.name or "").strip().lower())
+        for profile in profiles
+    )
+    if reference.lower() in NO_PROFILE and not (reference and names_a_profile):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_profile_unsupported",
         )
-    ):
-        reference = None
-    target = (
-        _match_one(
-            profiles,
-            reference,
-            lambda profile: profile.id,
-            lambda profile: profile.name,
-            "profile",
-            {"profile": reference},
-        )
-        if reference
-        else None
+    target = _match_one(
+        profiles,
+        reference,
+        lambda profile: profile.id,
+        lambda profile: profile.name,
+        "profile",
+        {"profile": reference},
     )
     failures = _ActionFailures(hass)
     await failures.run(entry, client.async_move_to_profile(profiles, target))
