@@ -716,6 +716,7 @@ automation:
 - **eero Plus features** (content filters, ad blocking, advanced security, dynamic DNS, backup networks, most activity metrics) need the subscription.
 - **The polling timeout is at most 30 seconds,** which is the limit of the `eero-api` client.
 - **Live WAN throughput is a sum of per-device usage.** The WAN download and WAN upload sensors add up the live usage the eero cloud reports per connected device after a usage burst, which is what the eero app shows per device; the API has no network-level figure. The burst was verified once on a live network (no eero rebooted, the usage refreshed on most devices within 12 seconds), and the values decay again within about 30 seconds of each burst.
+- **A device cannot be taken out of every profile.** eero refuses rewriting a profile's device list without the device (`error.form.errors`), and a device-level `{"profile": null}` write had no effect. `eero.set_device_profile` therefore refuses "no profile", and the Profile select only moves a device between profiles. See [docs/eero-api-notes.md](docs/eero-api-notes.md) for the exact requests and results.
 - **With the include filter, new devices are not added.** Only clients selected in the options get entities; use the exclude filter to pick up new devices automatically.
 
 ## Troubleshooting
