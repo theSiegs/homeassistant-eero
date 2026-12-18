@@ -1,3 +1,7 @@
+> **Archived.** This fork only carried changes on their way upstream. All of them are merged and released in
+> [fulviofreitas/homeassistant-eero](https://github.com/fulviofreitas/homeassistant-eero) (v2.6.1), so please use
+> that repository instead.
+
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
 
 # eero for Home Assistant
